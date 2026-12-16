@@ -129,3 +129,29 @@ python3 src/dsr_m0609_nmpc/scripts/benchmark_nmpc_report.py --quick
 - [Camera Calibration Notes](docs/CAMERA_CALIBRATION_NOTES.md)
 - [Real Robot Connection Notes](docs/REAL_ROBOT_CONNECTION_NOTES.md)
 - [Offline Cell Layout Blueprint](docs/cell_layout_blueprint.html)
+
+---
+
+## References & Acknowledgments
+
+### Academic References
+1. **Braking-Distance CBF, Slack-Free Acceleration Safety Filter & Runtime Monitor:**  
+   *Slack-Free Safety Filtering for Torque-Controlled Collaborative Robots* (IEEE Transactions on Control Systems Technology — anonymized double-blind review manuscript, 2026/2027). Source basis for the braking-distance barrier $h_b$, Corollary 2 acceleration-level slack-free QP safety filter, Lemma 3 exact collision-pair redundancy filtering, Proposition 1 sampling/delay margin $\mu_\Delta$, and online braking-capacity runtime monitor (`F1/F2`). *(Update author names and DOI upon formal publication.)*
+2. **NMPC Architecture & Safe Manipulation:**  
+   T. Oelerich, G. Ebmer, C. Hartl-Nesic, and A. Kugi, *"SafeFlowMPC: Predictive and Safe Trajectory Planning for Robot Manipulators with Learning-based Policies,"* arXiv:2602.12794v2 [cs.RO], Feb. 2026. Code: [TU-Wien-ACIN-CDS/SafeFlowMPC](https://github.com/TU-Wien-ACIN-CDS/SafeFlowMPC).
+3. **Control Barrier Functions:**  
+   A. D. Ames, S. Coogan, M. Egerstedt, G. Notomista, K. Sreenath, and P. Tabuada, *"Control Barrier Functions: Theory and Applications,"* European Control Conference (ECC), 2019.
+4. **Embedded Optimal Control (`acados` & `CasADi`):**  
+   - R. Verschueren et al., *"acados — a modular open-source framework for fast embedded optimal control,"* *Mathematical Programming Computation*, vol. 14, pp. 147–183, 2022.
+   - J. A. E. Andersson, J. Gillis, G. Horn, J. B. Rawlings, and M. Diehl, *"CasADi: a software framework for nonlinear optimization and optimal control,"* *Mathematical Programming Computation*, vol. 11, pp. 1–36, 2019.
+5. **Collaborative Robot Safety Standard:**  
+   ISO/TS 15066:2016, *Robots and robotic devices — Collaborative robots* (Speed and Separation Monitoring — SSM).
+
+### Open-Source Frameworks, Hardware SDKs & Assets
+- **Doosan Robotics** (`doosan-robot2`, BSD-3-Clause): Doosan M0609 URDF/meshes (`dsr_description2`) and real-time `servoj_rt_stream` ROS 2 interface.
+- **Robotiq** (`ros-industrial/robotiq`, `PickNikRobotics/ros2_robotiq_gripper`, BSD-3-Clause): Robotiq 2F-85 4-bar parallel linkage specifications, meshes, and mechanical stroke parameters.
+- **Ultralytics** (`YOLO11`, AGPL-3.0): Instance segmentation model architecture used to train custom weights (`models/m0609_seg_v3.pt`).
+- **X-AnyLabeling & Meta AI SAM 2**: [CVHub520/X-AnyLabeling](https://github.com/CVHub520/X-AnyLabeling) paired with SAM 2 (N. Ravi et al., 2024) for offline dataset annotation.
+- **Intel RealSense** (`librealsense` / `pyrealsense2` / `realsense-ros`, Apache-2.0): RealSense D435i RGB-D streaming and color-depth alignment.
+- **Open Robotics** (`ROS 2 Jazzy`, `Gazebo Harmonic`, `ros_gz`, `gz_ros2_control`, Apache-2.0): Simulation, middleware, and controller infrastructure.
+
