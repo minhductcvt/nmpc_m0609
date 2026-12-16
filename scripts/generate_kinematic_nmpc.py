@@ -59,8 +59,8 @@ def forward_kinematics(q):
         T = T @ T_joint_orig @ T_rot
         positions.append(T[0:3, 3])
         
-    # TCP frame (0.1884m = 0.0256m Doosan SVM + 0.1628m Robotiq 2F-85 along Z from link_6)
-    T_tcp = T @ hom(cs.SX.eye(3), cs.SX([0, 0, 0.1884]))
+    # TCP frame (0.210m = measured Doosan SVM + Robotiq 2F-85 along Z from link_6)
+    T_tcp = T @ hom(cs.SX.eye(3), cs.SX([0, 0, 0.210]))
     p_tcp = T_tcp[0:3, 3]
     R_tcp = T_tcp[0:3, 0:3]
     positions.append(p_tcp)
@@ -69,19 +69,20 @@ def forward_kinematics(q):
 
 def create_kinematic_nmpc_model():
     model_name = 'm0609_kinematic_nmpc'
-    
-    # State: Joint positions q in R^6
+
+    # State x = [q (6), dq (6)] in R^12 (Double Integrator)
     q = cs.SX.sym('q', 6)
-    q_dot = cs.SX.sym('q_dot', 6)
-    
-    # Control input: Joint velocities u = v in R^6
-    u = cs.SX.sym('u', 6)
-    
-    # Online Parameters p: [obs_x, obs_y, obs_z_center, obs_radius, obs_z_top] -> 5 parameters
-    p = cs.SX.sym('p', 5)
-    p_obs = p[0:3]
-    r_obs = p[3]
-    z_obs_top = p[4]
+    dq = cs.SX.sym('dq', 6)
+    x = cs.vertcat(q, dq)
+    xdot = cs.SX.sym('xdot', 12)
+
+    # Control input u = [a (6), omega (1)] in R^7 (joint acceleration + CBF decay variable)
+    a = cs.SX.sym('a', 6)
+    omega = cs.SX.sym('omega', 1)
+    u = cs.vertcat(a, omega)
+
+    # Online Parameters p (21): Top-3 obstacle slots x 7 [obs_x, obs_y, obs_z_center, obs_radius, obs_z_top, obs_vx, obs_vy]
+    p = cs.SX.sym('p', 21)
 
     # Forward Kinematics
     p_tcp, R_tcp, link_positions = forward_kinematics(q)
@@ -91,177 +92,234 @@ def create_kinematic_nmpc_model():
     # Finger opening axis (X-axis of link_6 / Robotiq base in URDF)
     x_tcp = R_tcp[0:3, 0]
 
-    # Explicit dynamics: q_dot = u
-    f_expl = u
-    f_impl = q_dot - u
+    # Explicit 2nd-order double-integrator dynamics: dq/dt = dq, d(dq)/dt = a
+    f_expl = cs.vertcat(dq, a)
+    f_impl = xdot - f_expl
 
     model = AcadosModel()
     model.name = model_name
-    model.x = q
-    model.xdot = q_dot
+    model.x = x
+    model.xdot = xdot
     model.u = u
     model.p = p
     model.f_expl_expr = f_expl
     model.f_impl_expr = f_impl
 
-    # Full-body + Robotiq 2F-85 Gripper Collision Control Points (8 points)
+    # Full-body + Robotiq 2F-85 Gripper Collision Control Points (8 spheres)
     p_elbow    = link_positions[2]
     p_forearm  = (link_positions[2] + link_positions[4]) * 0.5
     p_wrist    = link_positions[4]
     p_flange   = link_positions[5]
     p_palm     = (link_positions[5] + p_tcp) * 0.5
-    p_finger_l = p_tcp + 0.055 * x_tcp - 0.025 * z_tcp
-    p_finger_r = p_tcp - 0.055 * x_tcp - 0.025 * z_tcp
+    p_finger_l = p_tcp + 0.046 * x_tcp - 0.015 * z_tcp
+    p_finger_r = p_tcp - 0.046 * x_tcp - 0.015 * z_tcp
     p_ee       = p_tcp
 
     ctrl_pts = [
-        (p_elbow,    0.080),
-        (p_forearm,  0.075),
-        (p_wrist,    0.085),
-        (p_flange,   0.095),
-        (p_palm,     0.115),
-        (p_finger_l, 0.075),
-        (p_finger_r, 0.075),
-        (p_ee,       0.095),
+        (p_elbow,    0.068),
+        (p_forearm,  0.065),
+        (p_wrist,    0.068),
+        (p_flange,   0.048),
+        (p_palm,     0.046),
+        (p_finger_l, 0.024),
+        (p_finger_r, 0.024),
+        (p_ee,       0.028),
     ]
+    key_pts = [ctrl_pts[0], ctrl_pts[2], ctrl_pts[4], ctrl_pts[7]]  # elbow, wrist, palm, ee
 
-    # Continuous vertical cylinder segment from z=0.04m up to z_obs_top (no gaps!)
-    eps = 1e-4
-    obs_dists = []
-    for pt, r_safe in ctrl_pts:
-        z_clamped = cs.fmin(cs.fmax(pt[2], 0.04), z_obs_top)
-        p_closest = cs.vertcat(p_obs[0], p_obs[1], z_clamped)
-        dist_m = cs.sqrt(cs.sumsqr(pt - p_closest) + eps)
-        obs_dists.append(dist_m - (r_obs + r_safe))
+    # Braking-distance barrier h_b and rate-aware CBF constraint
+    eps = 1e-3
+    beta_bar = 4.0
 
-    # Table floor safety clearance (prevent gripper from plunging into workbench/trays)
-    floor_clear_tcp  = p_ee[2] - 0.015
-    floor_clear_palm = p_palm[2] - 0.065
+    def _append_obs_constraints(offset, pts_subset, include_cbf):
+        p_o = p[offset:offset + 3]
+        r_o = p[offset + 3]
+        z_top_o = p[offset + 4]
+        v_o = cs.vertcat(p[offset + 5], p[offset + 6], 0.0)
+        hb_out = []
+        cbf_out = []
+        for pt, r_safe in pts_subset:
+            z_lo = -0.02
+            z_hi = z_top_o
+            z_a = 0.5 * (pt[2] + z_lo + cs.sqrt((pt[2] - z_lo)**2 + eps))
+            z_clamped = 0.5 * (z_a + z_hi - cs.sqrt((z_a - z_hi)**2 + eps))
+            p_closest = cs.vertcat(p_o[0], p_o[1], z_clamped)
+            diff = pt - p_closest
+            dist_m = cs.sqrt(cs.sumsqr(diff) + eps)
+            h_i = dist_m - (r_o + r_safe)
+            eta_i = diff / dist_m
+            v_pt = cs.jacobian(pt, q) @ dq
+            h_dot_i = cs.dot(eta_i, v_pt - v_o)
+            neg_hdot = 0.5 * (-h_dot_i + cs.sqrt(h_dot_i * h_dot_i + eps))
+            hb_i = h_i - (neg_hdot * neg_hdot) / (2.0 * beta_bar)
+            hb_out.append(hb_i)
+            if include_cbf:
+                cbf_out.append(h_dot_i + 2.5 * omega * h_i)
+        return hb_out, cbf_out
 
-    h_expr = cs.vertcat(*obs_dists, floor_clear_tcp, floor_clear_palm)
-    model.con_h_expr = h_expr
-    model.con_h_expr_e = h_expr
-    
+    hb_0, cbf_0 = _append_obs_constraints(0, ctrl_pts, include_cbf=True)
+    hb_1, _ = _append_obs_constraints(7, key_pts, include_cbf=False)
+    hb_2, _ = _append_obs_constraints(14, key_pts, include_cbf=False)
+
+    # Table floor safety clearance (allows real table at z=-0.035m while preventing plunge below table)
+    floor_clear_tcp  = p_ee[2] + 0.025
+    floor_clear_palm = p_palm[2] - 0.025
+
+    model.con_h_expr = cs.vertcat(*hb_0, *cbf_0, *hb_1, *hb_2, floor_clear_tcp, floor_clear_palm)
+    model.con_h_expr_e = cs.vertcat(*hb_0, *hb_1, *hb_2, floor_clear_tcp, floor_clear_palm)
+
     # Cost terms:
-    # 1. Position tracking: p_tcp (3)
-    # 2. Tool orientation tracking: z_tcp (3) -> ref [0, 0, -1]
-    # 3. Posture regularization: q (6) -> keeps arm in natural elbow-up stance, no wrist twist
-    # 4. Control effort: u (6)
-    model.cost_y_expr = cs.vertcat(p_tcp, z_tcp, q, u)
-    model.cost_y_expr_e = cs.vertcat(p_tcp, z_tcp, q)
-    
+    # 1. p_tcp (3)  2. z_tcp (3)  3. q (6)  4. dq (6)  5. a (6)  6. omega (1) -> ny = 25
+    model.cost_y_expr = cs.vertcat(p_tcp, z_tcp, q, dq, a, omega)
+    # Terminal: p_tcp (3) + z_tcp (3) + q (6) + dq (6) -> ny_e = 18
+    model.cost_y_expr_e = cs.vertcat(p_tcp, z_tcp, q, dq)
+
     return model
+
 
 def generate_kinematic_ocp_solver():
     model = create_kinematic_nmpc_model()
     ocp = AcadosOcp()
     ocp.model = model
-    
-    # Prediction Horizon: 1.25s lookahead for smoother detour planning
-    N = 25
-    Tf = 1.25 # dt = 0.05s
+    ocp.name = 'ocp_m0609_kinematic_nmpc_41c0c9b9'
+
+    # Prediction Horizon: N=20 steps, Tf=1.0s (dt_stage = 0.05s)
+    N = 20
+    Tf = 1.0
     ocp.solver_options.N_horizon = N
     ocp.solver_options.tf = Tf
-    
-    # Cost formulation: NONLINEAR_LS
+
     ocp.cost.cost_type = 'NONLINEAR_LS'
     ocp.cost.cost_type_e = 'NONLINEAR_LS'
-    
-    # Weights (high Cartesian accuracy across wide 110x40cm cell + conveyor while keeping natural elbow-up bias)
-    W_pos = 1200.0 * np.eye(3)  # sub-5mm steady-state EE position tracking
-    W_ori = 120.0 * np.eye(3)   # force gripper pointing straight down
-    W_q   = np.diag([0.2, 0.6, 0.8, 1.5, 0.8, 0.8])  # gentle elbow-up regularization without pulling EE inward
-    W_vel = 0.08 * np.eye(6)    # smooth joint velocities
-    
+
+    W_pos = 1200.0 * np.eye(3)
+    W_ori = 120.0 * np.eye(3)
+    W_q   = np.diag([0.1, 0.5, 0.6, 1.5, 0.6, 0.6])
+    W_dq  = 1.6 * np.eye(6)
+    W_a   = 0.12 * np.eye(6)
+    W_om  = 20.0 * np.eye(1)
+
     W = np.block([
-        [W_pos, np.zeros((3, 3)), np.zeros((3, 6)), np.zeros((3, 6))],
-        [np.zeros((3, 3)), W_ori, np.zeros((3, 6)), np.zeros((3, 6))],
-        [np.zeros((6, 3)), np.zeros((6, 3)), W_q, np.zeros((6, 6))],
-        [np.zeros((6, 3)), np.zeros((6, 3)), np.zeros((6, 6)), W_vel]
+        [W_pos, np.zeros((3, 22))],
+        [np.zeros((3, 3)), W_ori, np.zeros((3, 19))],
+        [np.zeros((6, 6)), W_q, np.zeros((6, 13))],
+        [np.zeros((6, 12)), W_dq, np.zeros((6, 7))],
+        [np.zeros((6, 18)), W_a, np.zeros((6, 1))],
+        [np.zeros((1, 24)), W_om],
     ])
-    
+
     W_pos_e = 2400.0 * np.eye(3)
     W_ori_e = 240.0 * np.eye(3)
-    W_q_e   = np.diag([0.4, 1.2, 1.6, 3.0, 1.6, 1.6])
-    
+    W_q_e   = 2.0 * W_q
+    W_dq_e  = 3.2 * np.eye(6)
+
     W_e = np.block([
-        [W_pos_e, np.zeros((3, 3)), np.zeros((3, 6))],
-        [np.zeros((3, 3)), W_ori_e, np.zeros((3, 6))],
-        [np.zeros((6, 3)), np.zeros((6, 3)), W_q_e]
+        [W_pos_e, np.zeros((3, 15))],
+        [np.zeros((3, 3)), W_ori_e, np.zeros((3, 12))],
+        [np.zeros((6, 6)), W_q_e, np.zeros((6, 6))],
+        [np.zeros((6, 12)), W_dq_e],
     ])
-    
+
     ocp.cost.W = W
     ocp.cost.W_e = W_e
-    
-    # yref dimension: 3 + 3 + 6 + 6 = 18
-    ocp.cost.yref = np.zeros(18)
-    # yref_e dimension: 3 + 3 + 6 = 12
-    ocp.cost.yref_e = np.zeros(12)
-    
-    # Natural joint operating limits (strictly prevents elbow inversion and backward wrist twist)
-    q_min = np.array([-3.14, -0.20,  0.25, -1.20,  0.25, -3.14])
-    q_max = np.array([ 3.14,  1.50,  2.55,  1.20,  2.50,  3.14])
-    
-    # Velocity limits (rad/s)
-    v_max = np.array([2.5, 2.5, 3.0, 3.5, 3.5, 3.5])
-    v_min = -v_max
-    
-    # State box constraints on q
-    ocp.constraints.lbx = q_min
-    ocp.constraints.ubx = q_max
-    ocp.constraints.idxbx = np.arange(6)
-    
-    ocp.constraints.lbx_e = q_min
-    ocp.constraints.ubx_e = q_max
-    ocp.constraints.idxbx_e = np.arange(6)
-    
-    # Input box constraints on u = v
-    ocp.constraints.lbu = v_min
-    ocp.constraints.ubu = v_max
-    ocp.constraints.idxbu = np.arange(6)
-    
-    # 10 Euclidean distance constraints (8 obstacle capsule + 2 floor): h >= 0
-    n_h = 10
+
+    # yref dimension: 3 + 3 + 6 + 6 + 6 + 1 = 25; yref_e: 3 + 3 + 6 + 6 = 18
+    ocp.cost.yref = np.zeros(25)
+    ocp.cost.yref[24] = 1.0
+    ocp.cost.yref_e = np.zeros(18)
+
+    # State box constraints on x = [q (6), dq (6)] (widened J1/J6 +/-4pi & dq headroom + softened slacks)
+    q_min = np.array([-12.56, -0.35, 0.15, -1.50, 0.15, -12.56])
+    q_max = np.array([ 12.56,  1.75, 2.65,  1.50, 2.65,  12.56])
+    dq_max = np.array([2.6, 2.6, 2.9, 3.4, 3.4, 3.4])
+    dq_min = -dq_max
+
+    x_min = np.concatenate([q_min, dq_min])
+    x_max = np.concatenate([q_max, dq_max])
+
+    ocp.constraints.lbx = x_min
+    ocp.constraints.ubx = x_max
+    ocp.constraints.idxbx = np.arange(12)
+
+    ocp.constraints.lbx_e = x_min
+    ocp.constraints.ubx_e = x_max
+    ocp.constraints.idxbx_e = np.arange(12)
+
+    # Input box constraints on u = [a (6), omega (1)]
+    a_max = np.array([4.0, 4.0, 5.0, 6.0, 6.0, 6.0])
+    u_min = np.concatenate([-a_max, [0.1]])
+    u_max = np.concatenate([a_max, [3.0]])
+    ocp.constraints.lbu = u_min
+    ocp.constraints.ubu = u_max
+    ocp.constraints.idxbu = np.arange(7)
+
+    # Stage h: (8 hb + 8 cbf) slot0 + 4 hb slot1 + 4 hb slot2 + 2 floor = 26; Terminal h_e: 8 + 4 + 4 + 2 = 18
+    n_h = 26
+    n_h_e = 18
     ocp.constraints.lh = np.zeros(n_h)
     ocp.constraints.uh = 1e9 * np.ones(n_h)
-    ocp.constraints.lh_e = np.zeros(n_h)
-    ocp.constraints.uh_e = 1e9 * np.ones(n_h)
-    
-    # Slack variables on h to guarantee 100% QP feasibility at all times
-    ocp.constraints.Jsh = np.eye(n_h)
-    ocp.constraints.Jsh_e = np.eye(n_h)
-    
-    # Strong Euclidean slack penalties (repel strongly rather than cutting through obstacle!)
-    ocp.cost.zl = 4000.0 * np.ones(n_h)
-    ocp.cost.Zl = 40000.0 * np.ones(n_h)
-    ocp.cost.zu = np.zeros(n_h)
-    ocp.cost.Zu = np.zeros(n_h)
-    
-    ocp.cost.zl_e = 4000.0 * np.ones(n_h)
-    ocp.cost.Zl_e = 40000.0 * np.ones(n_h)
-    ocp.cost.zu_e = np.zeros(n_h)
-    ocp.cost.Zu_e = np.zeros(n_h)
-    
-    # Initial state matching HOME_SAFE posture and parameters [obs_x, obs_y, obs_z_c, obs_r, obs_z_top]
-    ocp.constraints.x0 = np.array([0.0, 0.0, 1.5708, 0.0, 1.5708, 0.0])
-    p_init = np.array([0.45, 0.0, 0.15, 0.05, 0.25])
-    ocp.parameter_values = p_init
-    
-    # Solver options
+    ocp.constraints.lh_e = np.zeros(n_h_e)
+    ocp.constraints.uh_e = 1e9 * np.ones(n_h_e)
+
+    # Slack variables on tight joint position limits q[1..4] (4 slacks) + nonlinear h constraints (n_h=26, n_h_e=18)
+    # In acados_template, slack vectors follow order: [sbx, sh]
+    ocp.constraints.idxsbx = np.array([1, 2, 3, 4])
+    ocp.constraints.idxsbx_e = np.array([1, 2, 3, 4])
+    ocp.constraints.idxsh = np.arange(n_h)
+    ocp.constraints.idxsh_e = np.arange(n_h_e)
+
+    zl_bx = 1500.0 * np.ones(4)
+    Zl_bx = 8000.0 * np.ones(4)
+    zu_bx = 1500.0 * np.ones(4)
+    Zu_bx = 8000.0 * np.ones(4)
+
+    zl_h = np.concatenate([800.0 * np.ones(8), 400.0 * np.ones(8), 800.0 * np.ones(4), 800.0 * np.ones(4), 1000.0 * np.ones(2)])
+    Zl_h = np.concatenate([5000.0 * np.ones(8), 2500.0 * np.ones(8), 5000.0 * np.ones(4), 5000.0 * np.ones(4), 6000.0 * np.ones(2)])
+    zu_h = np.zeros(n_h)
+    Zu_h = np.zeros(n_h)
+
+    ocp.cost.zl = np.concatenate([zl_bx, zl_h])
+    ocp.cost.Zl = np.concatenate([Zl_bx, Zl_h])
+    ocp.cost.zu = np.concatenate([zu_bx, zu_h])
+    ocp.cost.Zu = np.concatenate([Zu_bx, Zu_h])
+
+    zl_he = np.concatenate([800.0 * np.ones(8), 800.0 * np.ones(4), 800.0 * np.ones(4), 1000.0 * np.ones(2)])
+    Zl_he = np.concatenate([5000.0 * np.ones(8), 5000.0 * np.ones(4), 5000.0 * np.ones(4), 6000.0 * np.ones(2)])
+    zu_he = np.zeros(n_h_e)
+    Zu_he = np.zeros(n_h_e)
+
+    ocp.cost.zl_e = np.concatenate([zl_bx, zl_he])
+    ocp.cost.Zl_e = np.concatenate([Zl_bx, Zl_he])
+    ocp.cost.zu_e = np.concatenate([zu_bx, zu_he])
+    ocp.cost.Zu_e = np.concatenate([Zu_bx, Zu_he])
+
+    # Initial state matching -X Custom Home and Top-3 obstacle parameters (21 params)
+    ocp.constraints.x0 = np.array([-3.0634, 0.0897, 1.5841, 0.0070, 1.4519, 4.8405, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    ocp.parameter_values = np.array([
+        -0.45, 0.0, 0.15, 0.05, 0.25, 0.0, 0.0,
+        10.0, 10.0, 0.05, 0.03, 0.10, 0.0, 0.0,
+        10.0, -10.0, 0.05, 0.03, 0.10, 0.0, 0.0,
+    ])
+
+    # Solver options (regularized SQP-RTI + BALANCE HPIPM: <10ms budget & robust)
     ocp.solver_options.qp_solver = 'PARTIAL_CONDENSING_HPIPM'
     ocp.solver_options.hessian_approx = 'GAUSS_NEWTON'
     ocp.solver_options.integrator_type = 'ERK'
     ocp.solver_options.nlp_solver_type = 'SQP_RTI'
     ocp.solver_options.qp_solver_cond_N = 5
-    
+    ocp.solver_options.levenberg_marquardt = 1e-2
+    ocp.solver_options.qp_solver_iter_max = 35
+    ocp.solver_options.qp_solver_warm_start = 1
+    ocp.solver_options.hpipm_mode = 'BALANCE'
+
     pkg_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     export_dir = os.path.join(pkg_root, 'c_generated_solver_kinematic')
     ocp.code_export_directory = export_dir
-    
-    print(f'Generating C-code OCP solver in: {export_dir} ...')
+
+    print(f'Generating 2nd-order CBF C-code OCP solver in: {export_dir} ...')
     json_file = os.path.join(export_dir, 'acados_ocp.json')
     solver = AcadosOcpSolver(ocp, json_file=json_file)
-    print('SUCCESS! C-code OCP Solver generated successfully!')
+    print('SUCCESS! 2nd-order C-code OCP Solver generated successfully!')
     return solver
 
 if __name__ == '__main__':

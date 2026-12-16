@@ -38,13 +38,13 @@ class PickAndPlaceMission(Node):
         # Place tray: center at x=0.45, y=+0.28, z=0.060m
         # Obstacle pillar: center at x=0.45, y=0.00, z=0.150m (top at z=0.275m)
         self.waypoints = {
-            'HOME':           [0.35,  0.00, 0.45],
-            'PICK_HOVER':     [0.45, -0.25, 0.22],
-            'PICK_DOWN':      [0.45, -0.25, 0.050], # exact grasping height: pads fully enclose box
-            'LIFT':           [0.45, -0.25, 0.36],  # lift above obstacle clearance
-            'TRANSFER_HOVER': [0.40,  0.00, 0.38],  # safe apex waypoint over obstacle
-            'PLACE_HOVER':    [0.45,  0.25, 0.22],
-            'PLACE_DOWN':     [0.45,  0.25, 0.055]  # exact placement height
+            'HOME':           [-0.406, -0.040, 0.175],
+            'PICK_HOVER':     [-0.45,  -0.25,  0.22],
+            'PICK_DOWN':      [-0.45,  -0.25,  0.050], # exact grasping height: pads fully enclose box
+            'LIFT':           [-0.45,  -0.25,  0.36],  # lift above obstacle clearance
+            'TRANSFER_HOVER': [-0.40,   0.00,  0.38],  # safe apex waypoint over obstacle
+            'PLACE_HOVER':    [-0.45,   0.25,  0.22],
+            'PLACE_DOWN':     [-0.45,   0.25,  0.055]  # exact placement height
         }
 
         # 6-joint synchronized parallel gripper commands:
@@ -71,7 +71,7 @@ class PickAndPlaceMission(Node):
         msg = PointStamped()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = 'base_link'
-        msg.point.x = 0.45
+        msg.point.x = -0.45
         msg.point.y = 0.0
         msg.point.z = 0.15
         self.obstacle_pub.publish(msg)

@@ -38,7 +38,7 @@
     <!-- DOOSAN ROBOTICS CABINET -->
     <model name="doosan_cabinet">
       <static>true</static>
-      <pose>-0.22 0.18 0.375 0 0 0</pose>
+      <pose>0.22 -0.18 0.375 0 0 3.14159265</pose>
       <link name="cabinet_link">
         <collision name="body_col"><geometry><box><size>0.62 0.72 0.75</size></box></geometry></collision>
         <visual name="body_vis">
@@ -54,10 +54,10 @@
       </link>
     </model>
 
-    <!-- WOODEN BOARD TABLE: 40cm x 110cm (NO linear rail - mid zone is open for Circle/Zigzag dynamic obstacle!) -->
+    <!-- WOODEN BOARD TABLE: 40cm x 110cm (Rotated 180 deg to -X side) -->
     <model name="wooden_board">
       <static>true</static>
-      <pose>0.45 0.25 0.735 0 0 0</pose>
+      <pose>-0.45 -0.25 0.735 0 0 3.14159265</pose>
       <link name="board_link">
         <collision name="board_col"><geometry><box><size>0.40 1.10 0.030</size></box></geometry></collision>
         <visual name="board_vis">
@@ -71,10 +71,10 @@
       </link>
     </model>
 
-    <!-- GREEN BELT FEEDER CONVEYOR (yaw +90deg so +X TrackController moves along +Y) -->
+    <!-- GREEN BELT FEEDER CONVEYOR (yaw -90deg so +X TrackController moves along -Y) -->
     <model name="conveyor_feeder">
       <static>true</static>
-      <pose>0.45 -0.625 0.725 0 0 1.57079632679</pose>
+      <pose>-0.45 0.625 0.725 0 0 -1.57079632679</pose>
       <link name="conveyor_link">
         <collision name="belt_col">
           <geometry><box><size>0.65 0.40 0.050</size></box></geometry>
@@ -101,10 +101,10 @@
       </plugin>
     </model>
 
-    <!-- DYNAMIC YELLOW OBSTACLE 1: CIRCLE MODE (Yellow Cylinder Ø10cm, H=26cm in 30cm mid zone) -->
+    <!-- DYNAMIC YELLOW OBSTACLE 1: CIRCLE MODE -->
     <model name="obstacle_circle">
       <static>true</static>
-      <pose>0.54 -0.14 0.880 0 0 0</pose>
+      <pose>-0.54 0.14 0.880 0 0 3.14159265</pose>
       <link name="circle_link">
         <collision name="collision"><geometry><cylinder><radius>0.050</radius><length>0.260</length></cylinder></geometry></collision>
         <visual name="visual">
@@ -127,38 +127,43 @@
       </link>
     </model>
 
-    <!-- ENLARGED 2x2 SORTING TRAY (24x24cm = 12x12cm/cell at [0.45, +0.245]) WITH SQUARE & CIRCLE MARKINGS -->
+    <!-- 3x2 SORTING TRAY (6 slots matching GUI WORKPIECE_META) -->
     <model name="sorting_tray_2x2">
       <static>true</static>
-      <pose>0.45 0.245 0.7505 0 0 0</pose>
+      <pose>-0.45 0.30 0.7505 0 0 0</pose>
       <link name="grid_link">
-        <visual name="outer_top"><pose>-0.120 0 0 0 0 0</pose><geometry><box><size>0.006 0.246 0.0015</size></box></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
-        <visual name="outer_bot"><pose>0.120 0 0 0 0 0</pose><geometry><box><size>0.006 0.246 0.0015</size></box></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
-        <visual name="outer_l"><pose>0 -0.120 0 0 0 0</pose><geometry><box><size>0.246 0.006 0.0015</size></box></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
-        <visual name="outer_r"><pose>0 0.120 0 0 0 0</pose><geometry><box><size>0.246 0.006 0.0015</size></box></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
-        <visual name="mid_x"><pose>0 0 0 0 0 0</pose><geometry><box><size>0.005 0.240 0.0015</size></box></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
-        <visual name="mid_y"><pose>0 0 0 0 0 0</pose><geometry><box><size>0.240 0.005 0.0015</size></box></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
-        <visual name="sq1_t"><pose>-0.096 -0.060 0.0005 0 0 0</pose><geometry><box><size>0.004 0.076 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
-        <visual name="sq1_b"><pose>-0.024 -0.060 0.0005 0 0 0</pose><geometry><box><size>0.004 0.076 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
-        <visual name="sq1_l"><pose>-0.060 -0.096 0.0005 0 0 0</pose><geometry><box><size>0.076 0.004 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
-        <visual name="sq1_r"><pose>-0.060 -0.024 0.0005 0 0 0</pose><geometry><box><size>0.076 0.004 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
-        <visual name="sq2_t"><pose>-0.096 0.060 0.0005 0 0 0</pose><geometry><box><size>0.004 0.076 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
-        <visual name="sq2_b"><pose>-0.024 0.060 0.0005 0 0 0</pose><geometry><box><size>0.004 0.076 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
-        <visual name="sq2_l"><pose>-0.060 0.024 0.0005 0 0 0</pose><geometry><box><size>0.076 0.004 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
-        <visual name="sq2_r"><pose>-0.060 0.096 0.0005 0 0 0</pose><geometry><box><size>0.076 0.004 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
-        <visual name="cir1_out"><pose>0.060 -0.060 0.0004 0 0 0</pose><geometry><cylinder><radius>0.037</radius><length>0.0012</length></cylinder></geometry><material><ambient>0.10 0.85 0.35 1</ambient><diffuse>0.15 0.92 0.42 1</diffuse></material></visual>
-        <visual name="cir1_in"><pose>0.060 -0.060 0.0008 0 0 0</pose><geometry><cylinder><radius>0.031</radius><length>0.0014</length></cylinder></geometry><material><ambient>0.36 0.20 0.10 1</ambient><diffuse>0.52 0.30 0.15 1</diffuse></material></visual>
-        <visual name="cir1_dot"><pose>0.060 -0.060 0.0011 0 0 0</pose><geometry><cylinder><radius>0.005</radius><length>0.0015</length></cylinder></geometry><material><ambient>0.15 0.90 0.40 1</ambient><diffuse>0.25 0.95 0.48 1</diffuse></material></visual>
-        <visual name="cir2_out"><pose>0.060 0.060 0.0004 0 0 0</pose><geometry><cylinder><radius>0.037</radius><length>0.0012</length></cylinder></geometry><material><ambient>0.10 0.85 0.35 1</ambient><diffuse>0.15 0.92 0.42 1</diffuse></material></visual>
-        <visual name="cir2_in"><pose>0.060 0.060 0.0008 0 0 0</pose><geometry><cylinder><radius>0.031</radius><length>0.0014</length></cylinder></geometry><material><ambient>0.36 0.20 0.10 1</ambient><diffuse>0.52 0.30 0.15 1</diffuse></material></visual>
-        <visual name="cir2_dot"><pose>0.060 0.060 0.0011 0 0 0</pose><geometry><cylinder><radius>0.005</radius><length>0.0015</length></cylinder></geometry><material><ambient>0.15 0.90 0.40 1</ambient><diffuse>0.25 0.95 0.48 1</diffuse></material></visual>
+        <visual name="outer_top"><pose>0.140 0 0 0 0 0</pose><geometry><box><size>0.006 0.366 0.0015</size></box></geometry><material><ambient>0.75 0.78 0.82 1</ambient><diffuse>0.85 0.88 0.92 1</diffuse></material></visual>
+        <visual name="outer_bot"><pose>-0.140 0 0 0 0 0</pose><geometry><box><size>0.006 0.366 0.0015</size></box></geometry><material><ambient>0.75 0.78 0.82 1</ambient><diffuse>0.85 0.88 0.92 1</diffuse></material></visual>
+        <visual name="outer_l"><pose>0 -0.180 0 0 0 0</pose><geometry><box><size>0.286 0.006 0.0015</size></box></geometry><material><ambient>0.75 0.78 0.82 1</ambient><diffuse>0.85 0.88 0.92 1</diffuse></material></visual>
+        <visual name="outer_r"><pose>0 0.180 0 0 0 0</pose><geometry><box><size>0.286 0.006 0.0015</size></box></geometry><material><ambient>0.75 0.78 0.82 1</ambient><diffuse>0.85 0.88 0.92 1</diffuse></material></visual>
+        <visual name="mid_x"><pose>0 0 0 0 0 0</pose><geometry><box><size>0.005 0.360 0.0015</size></box></geometry><material><ambient>0.75 0.78 0.82 1</ambient><diffuse>0.85 0.88 0.92 1</diffuse></material></visual>
+        <visual name="mid_y1"><pose>0 -0.060 0 0 0 0</pose><geometry><box><size>0.280 0.005 0.0015</size></box></geometry><material><ambient>0.75 0.78 0.82 1</ambient><diffuse>0.85 0.88 0.92 1</diffuse></material></visual>
+        <visual name="mid_y2"><pose>0 0.060 0 0 0 0</pose><geometry><box><size>0.280 0.005 0.0015</size></box></geometry><material><ambient>0.75 0.78 0.82 1</ambient><diffuse>0.85 0.88 0.92 1</diffuse></material></visual>
+        <visual name="sq_o_t"><pose>0.106 -0.120 0.0005 0 0 0</pose><geometry><box><size>0.004 0.076 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
+        <visual name="sq_o_b"><pose>0.034 -0.120 0.0005 0 0 0</pose><geometry><box><size>0.004 0.076 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
+        <visual name="sq_o_l"><pose>0.070 -0.156 0.0005 0 0 0</pose><geometry><box><size>0.076 0.004 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
+        <visual name="sq_o_r"><pose>0.070 -0.084 0.0005 0 0 0</pose><geometry><box><size>0.076 0.004 0.0016</size></box></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
+        <visual name="sq_g_t"><pose>0.106 0.000 0.0005 0 0 0</pose><geometry><box><size>0.004 0.076 0.0016</size></box></geometry><material><ambient>0.10 0.85 0.35 1</ambient><diffuse>0.15 0.92 0.42 1</diffuse></material></visual>
+        <visual name="sq_g_b"><pose>0.034 0.000 0.0005 0 0 0</pose><geometry><box><size>0.004 0.076 0.0016</size></box></geometry><material><ambient>0.10 0.85 0.35 1</ambient><diffuse>0.15 0.92 0.42 1</diffuse></material></visual>
+        <visual name="sq_g_l"><pose>0.070 -0.036 0.0005 0 0 0</pose><geometry><box><size>0.076 0.004 0.0016</size></box></geometry><material><ambient>0.10 0.85 0.35 1</ambient><diffuse>0.15 0.92 0.42 1</diffuse></material></visual>
+        <visual name="sq_g_r"><pose>0.070 0.036 0.0005 0 0 0</pose><geometry><box><size>0.076 0.004 0.0016</size></box></geometry><material><ambient>0.10 0.85 0.35 1</ambient><diffuse>0.15 0.92 0.42 1</diffuse></material></visual>
+        <visual name="sq_k_t"><pose>0.106 0.120 0.0005 0 0 0</pose><geometry><box><size>0.004 0.076 0.0016</size></box></geometry><material><ambient>0.12 0.14 0.16 1</ambient><diffuse>0.18 0.20 0.22 1</diffuse></material></visual>
+        <visual name="sq_k_b"><pose>0.034 0.120 0.0005 0 0 0</pose><geometry><box><size>0.004 0.076 0.0016</size></box></geometry><material><ambient>0.12 0.14 0.16 1</ambient><diffuse>0.18 0.20 0.22 1</diffuse></material></visual>
+        <visual name="sq_k_l"><pose>0.070 0.084 0.0005 0 0 0</pose><geometry><box><size>0.076 0.004 0.0016</size></box></geometry><material><ambient>0.12 0.14 0.16 1</ambient><diffuse>0.18 0.20 0.22 1</diffuse></material></visual>
+        <visual name="sq_k_r"><pose>0.070 0.156 0.0005 0 0 0</pose><geometry><box><size>0.076 0.004 0.0016</size></box></geometry><material><ambient>0.12 0.14 0.16 1</ambient><diffuse>0.18 0.20 0.22 1</diffuse></material></visual>
+        <visual name="cir_o_out"><pose>-0.070 -0.120 0.0004 0 0 0</pose><geometry><cylinder><radius>0.037</radius><length>0.0012</length></cylinder></geometry><material><ambient>0.95 0.40 0.05 1</ambient><diffuse>1.0 0.48 0.08 1</diffuse></material></visual>
+        <visual name="cir_o_in"><pose>-0.070 -0.120 0.0008 0 0 0</pose><geometry><cylinder><radius>0.031</radius><length>0.0014</length></cylinder></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.96 0.96 0.95 1</diffuse></material></visual>
+        <visual name="cir_g_out"><pose>-0.070 0.000 0.0004 0 0 0</pose><geometry><cylinder><radius>0.037</radius><length>0.0012</length></cylinder></geometry><material><ambient>0.10 0.85 0.35 1</ambient><diffuse>0.15 0.92 0.42 1</diffuse></material></visual>
+        <visual name="cir_g_in"><pose>-0.070 0.000 0.0008 0 0 0</pose><geometry><cylinder><radius>0.031</radius><length>0.0014</length></cylinder></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.96 0.96 0.95 1</diffuse></material></visual>
+        <visual name="cir_k_out"><pose>-0.070 0.120 0.0004 0 0 0</pose><geometry><cylinder><radius>0.037</radius><length>0.0012</length></cylinder></geometry><material><ambient>0.12 0.14 0.16 1</ambient><diffuse>0.18 0.20 0.22 1</diffuse></material></visual>
+        <visual name="cir_k_in"><pose>-0.070 0.120 0.0008 0 0 0</pose><geometry><cylinder><radius>0.031</radius><length>0.0014</length></cylinder></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.96 0.96 0.95 1</diffuse></material></visual>
       </link>
     </model>
 
     <!-- MANUAL FREE-DROP ZONE MARKER -->
     <model name="manual_drop_zone">
       <static>true</static>
-      <pose>0.45 0.58 0.7505 0 0 0</pose>
+      <pose>-0.45 -0.58 0.7505 0 0 3.14159265</pose>
       <link name="manual_link">
         <visual name="m_top"><pose>-0.170 0 0 0 0 0</pose><geometry><box><size>0.005 0.34 0.001</size></box></geometry><material><ambient>0.15 0.55 0.95 1</ambient><diffuse>0.2 0.65 1.0 1</diffuse></material></visual>
         <visual name="m_bot"><pose>0.170 0 0 0 0 0</pose><geometry><box><size>0.005 0.34 0.001</size></box></geometry><material><ambient>0.15 0.55 0.95 1</ambient><diffuse>0.2 0.65 1.0 1</diffuse></material></visual>
@@ -169,7 +174,7 @@
 
     <!-- WORKPIECE 1: ORANGE CUBE (6cm x 6cm x 6cm) -->
     <model name="target_orange_cube">
-      <pose>0.45 -0.38 0.781 0 0 0</pose>
+      <pose>-0.45 0.38 0.781 0 0 3.14159265</pose>
       <link name="box_link">
         <inertial><mass>0.12</mass><inertia><ixx>0.000072</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.000072</iyy><iyz>0</iyz><izz>0.000072</izz></inertia></inertial>
         <collision name="collision">
@@ -185,7 +190,7 @@
 
     <!-- WORKPIECE 2: GREEN CYLINDER (Diameter 6cm, Height 6cm) -->
     <model name="target_green_cyl">
-      <pose>0.45 -0.58 0.781 0 0 0</pose>
+      <pose>-0.45 0.58 0.781 0 0 3.14159265</pose>
       <link name="cyl_link">
         <inertial><mass>0.12</mass><inertia><ixx>0.000063</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.000063</iyy><iyz>0</iyz><izz>0.000054</izz></inertia></inertial>
         <collision name="collision">
@@ -202,6 +207,7 @@
     <!-- ALUMINUM SAFETY ENCLOSURE & OVERHEAD D435 MOUNT -->
     <model name="camera_gantry_frame">
       <static>true</static>
+      <pose>0 0 0 0 0 3.14159265</pose>
       <link name="frame_link">
         <visual name="post_rl"><pose>-0.56 0.86 1.04 0 0 0</pose><geometry><box><size>0.04 0.04 2.08</size></box></geometry><material><ambient>0.55 0.58 0.62 1</ambient><diffuse>0.7 0.73 0.78 1</diffuse></material></visual>
         <visual name="post_rr"><pose>-0.56 -1.00 1.04 0 0 0</pose><geometry><box><size>0.04 0.04 2.08</size></box></geometry><material><ambient>0.55 0.58 0.62 1</ambient><diffuse>0.7 0.73 0.78 1</diffuse></material></visual>
@@ -214,10 +220,10 @@
       </link>
     </model>
 
-    <!-- INTEL REALSENSE D435 (full-belt + drop-zone FOV) -->
+    <!-- INTEL REALSENSE D435 (full-belt + drop-zone FOV rotated 180 deg to -X side) -->
     <model name="realsense_d435">
       <static>true</static>
-      <pose>0.82 -0.05 2.04 0 1.24 3.14159265</pose>
+      <pose>-0.82 0.05 2.04 0 1.24 0</pose>
       <link name="d435_link">
         <visual name="body_visual"><pose>-0.0125 0 0 0 0 0</pose><geometry><box><size>0.025 0.090 0.025</size></box></geometry><material><ambient>0.75 0.75 0.78 1</ambient><diffuse>0.85 0.85 0.88 1</diffuse></material></visual>
         <visual name="front_glass"><pose>0.001 0 0 0 0 0</pose><geometry><box><size>0.002 0.084 0.020</size></box></geometry><material><ambient>0.05 0.05 0.08 1</ambient><diffuse>0.1 0.1 0.12 1</diffuse></material></visual>

@@ -47,14 +47,26 @@ int main()
     x_current[3] = 0.0;
     x_current[4] = 0.0;
     x_current[5] = 0.0;
+    x_current[6] = 0.0;
+    x_current[7] = 0.0;
+    x_current[8] = 0.0;
+    x_current[9] = 0.0;
+    x_current[10] = 0.0;
+    x_current[11] = 0.0;
 
   
-    x_current[0] = 0;
-    x_current[1] = 0;
-    x_current[2] = 1.5708;
-    x_current[3] = 0;
-    x_current[4] = 1.5708;
-    x_current[5] = 0;
+    x_current[0] = -3.0634;
+    x_current[1] = 0.0897;
+    x_current[2] = 1.5841;
+    x_current[3] = 0.007;
+    x_current[4] = 1.4519;
+    x_current[5] = 4.8405;
+    x_current[6] = 0;
+    x_current[7] = 0;
+    x_current[8] = 0;
+    x_current[9] = 0;
+    x_current[10] = 0;
+    x_current[11] = 0;
     
   
 
@@ -67,13 +79,30 @@ int main()
     u0[3] = 0.0;
     u0[4] = 0.0;
     u0[5] = 0.0;
+    u0[6] = 0.0;
     // set parameters
     double p[NP];
-    p[0] = 0.45;
+    p[0] = -0.45;
     p[1] = 0;
     p[2] = 0.15;
     p[3] = 0.05;
     p[4] = 0.25;
+    p[5] = 0;
+    p[6] = 0;
+    p[7] = 10;
+    p[8] = 10;
+    p[9] = 0.05;
+    p[10] = 0.03;
+    p[11] = 0.1;
+    p[12] = 0;
+    p[13] = 0;
+    p[14] = 10;
+    p[15] = -10;
+    p[16] = 0.05;
+    p[17] = 0.03;
+    p[18] = 0.1;
+    p[19] = 0;
+    p[20] = 0;
 
     ocp_m0609_kinematic_nmpc_41c0c9b9_acados_sim_update_params(capsule, p, NP);
   

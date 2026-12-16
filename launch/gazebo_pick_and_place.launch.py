@@ -54,7 +54,9 @@ def _launch_setup(context, *args, **kwargs):
         output='screen'
     )
 
-    # 4. ROS-Gazebo Bridge (clock, joint_states, D435 RGB-D topics, Conveyor TrackController)
+    gz_world_name = 'm0609_dynamic_obstacle_world' if 'dynamic' in world_name else 'm0609_rail_world'
+
+    # 4. ROS-Gazebo Bridge (clock, joint_states, D435 RGB-D topics, World Pose ground truth)
     bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
@@ -65,25 +67,27 @@ def _launch_setup(context, *args, **kwargs):
             '/d435/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
             '/d435/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
             '/d435/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked',
-            '/model/conveyor_feeder/link/conveyor_link/track_cmd_vel@std_msgs/msg/Float64]gz.msgs.Double',
+            f'/world/{gz_world_name}/pose/info@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V',
+            f'/world/{gz_world_name}/dynamic_pose/info@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V',
         ],
         remappings=[
             ('/d435/image', '/camera/color/image_raw'),
             ('/d435/depth_image', '/camera/aligned_depth_to_color/image_raw'),
             ('/d435/camera_info', '/camera/color/camera_info'),
             ('/d435/points', '/camera/depth/color/points'),
-            ('/model/conveyor_feeder/link/conveyor_link/track_cmd_vel', '/conveyor/cmd_vel'),
+            (f'/world/{gz_world_name}/pose/info', '/sim/gz_poses'),
+            (f'/world/{gz_world_name}/dynamic_pose/info', '/sim/gz_dyn_poses'),
         ],
         output='screen'
     )
 
-    # 4b. Static TF2 transforms for D435 Camera Frame (matches SDF pose 0.82 -0.05 2.04 0 1.24 3.14159265)
+    # 4b. Static TF2 transforms for D435 Camera Frame (matches SDF pose -0.45 0.00 1.897 0 1.5708 0)
     tf_base_to_d435 = Node(
         package='tf2_ros',
         executable='static_transform_publisher',
         arguments=[
-            '--x', '0.82', '--y', '-0.05', '--z', '1.29',
-            '--roll', '0.0', '--pitch', '1.24', '--yaw', '3.14159265',
+            '--x', '-0.45', '--y', '0.00', '--z', '1.147',
+            '--roll', '0.0', '--pitch', '1.5707963', '--yaw', '0.0',
             '--frame-id', 'base_link', '--child-frame-id', 'd435_link'
         ],
         output='screen'

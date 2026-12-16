@@ -51,18 +51,18 @@ extern "C" {
   #endif
 #endif
 
-static const casadi_int casadi_s0[3] = {6, 1, 1};
+static const casadi_int casadi_s0[3] = {12, 1, 1};
 static const casadi_int casadi_s1[3] = {0, 1, 1};
 static const casadi_int casadi_s2[3] = {0, 0, 1};
-static const casadi_int casadi_s3[3] = {5, 1, 1};
-static const casadi_int casadi_s4[3] = {12, 1, 1};
+static const casadi_int casadi_s3[3] = {21, 1, 1};
+static const casadi_int casadi_s4[3] = {18, 1, 1};
 
-/* m0609_kinematic_nmpc_cost_y_e_fun:(i0[6],i1[0],i2[0],i3[],i4[5])->(o0[12]) */
+/* m0609_kinematic_nmpc_cost_y_e_fun:(i0[12],i1[0],i2[0],i3[],i4[21])->(o0[18]) */
 static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw, casadi_real* w, int mem) {
   casadi_real a00, a01, a02, a03, a04, a05, a06, a07, a08, a09, a10, a11;
   casadi_real a12, a13, a14, a15, a16, a17, a18, a19, a20, a21, a22, a23;
   casadi_real a24, a25, a26, a27, a28, a29, a30, a31, a32;
-  a00=1.8840000000000001e-01;
+  a00=2.0999999999999999e-01;
   a01=-9.9999997925861284e-01;
   a02=-2.0367320369517786e-04;
   a03=4.1482773903457410e-08;
@@ -265,6 +265,18 @@ static int casadi_f0(const casadi_real** arg, casadi_real** res, casadi_int* iw,
   if (res[0]!=0) res[0][10]=a22;
   a22=arg[0]? arg[0][5] : 0;
   if (res[0]!=0) res[0][11]=a22;
+  a22=arg[0]? arg[0][6] : 0;
+  if (res[0]!=0) res[0][12]=a22;
+  a22=arg[0]? arg[0][7] : 0;
+  if (res[0]!=0) res[0][13]=a22;
+  a22=arg[0]? arg[0][8] : 0;
+  if (res[0]!=0) res[0][14]=a22;
+  a22=arg[0]? arg[0][9] : 0;
+  if (res[0]!=0) res[0][15]=a22;
+  a22=arg[0]? arg[0][10] : 0;
+  if (res[0]!=0) res[0][16]=a22;
+  a22=arg[0]? arg[0][11] : 0;
+  if (res[0]!=0) res[0][17]=a22;
   return 0;
 }
 

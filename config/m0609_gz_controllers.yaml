@@ -33,3 +33,7 @@
         - robotiq_85_left_finger_tip_joint
         - robotiq_85_right_finger_tip_joint
       interface_name: position
+
+gz_ros_control:
+  ros__parameters:
+    position_proportional_gain: 0.5

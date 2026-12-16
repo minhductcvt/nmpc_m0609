@@ -1,0 +1,22 @@
+l_tcp_m: 0.21
+table_z_base_m: -0.035
+rmse_m: 0.00326
+point_errors_mm:
+- 2.9
+- 4.32
+- 3.73
+- 1.25
+base_to_optical:
+  x: -0.56988
+  y: -0.0622
+  z: 1.10159
+  roll: 3.139715
+  pitch: 0.009949
+  yaw: -1.563334
+base_to_camera_link:
+  x: -0.56988
+  y: -0.0622
+  z: 1.10159
+  roll: 1.757308
+  pitch: 1.560671
+  yaw: 1.76478

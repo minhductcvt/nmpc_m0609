@@ -12,10 +12,10 @@
 #include "acados_c/sim_interface.h"
 #include "acados_c/external_function_interface.h"
 
-#define OCP_M0609_KINEMATIC_NMPC_41C0C9B9_NX     6
+#define OCP_M0609_KINEMATIC_NMPC_41C0C9B9_NX     12
 #define OCP_M0609_KINEMATIC_NMPC_41C0C9B9_NZ     0
-#define OCP_M0609_KINEMATIC_NMPC_41C0C9B9_NU     6
-#define OCP_M0609_KINEMATIC_NMPC_41C0C9B9_NP     5
+#define OCP_M0609_KINEMATIC_NMPC_41C0C9B9_NU     7
+#define OCP_M0609_KINEMATIC_NMPC_41C0C9B9_NP     21
 
 #ifdef __cplusplus
 extern "C" {

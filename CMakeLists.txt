@@ -107,6 +107,7 @@ install(PROGRAMS
 install(DIRECTORY
   launch
   model
+  models
   worlds
   config
   programs

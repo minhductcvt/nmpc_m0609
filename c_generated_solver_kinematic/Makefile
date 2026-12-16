@@ -60,9 +60,8 @@ OBJ+= $(OCP_OBJ)
 EXTERNAL_DIR=
 EXTERNAL_LIB=
 
-ACADOS_DIR := $(or $(ACADOS_SOURCE_DIR),$(ACADOS_DIR),$(HOME)/acados)
-INCLUDE_PATH = $(ACADOS_DIR)/include
-LIB_PATH = $(ACADOS_DIR)/lib
+INCLUDE_PATH = /home/minhduc/ros2_ws/acados/include
+LIB_PATH = /home/minhduc/ros2_ws/acados/lib
 
 # preprocessor flags for make's implicit rules
 CPPFLAGS+= -I$(INCLUDE_PATH)
@@ -122,7 +121,7 @@ ocp_cython_c: ocp_shared_lib
 	-o acados_ocp_solver_pyx.c \
 	-I $(INCLUDE_PATH)/../interfaces/acados_template/acados_template \
 	$(INCLUDE_PATH)/../interfaces/acados_template/acados_template/acados_ocp_solver_pyx.pyx \
-	-I $(CURDIR) \
+	-I /home/minhduc/ros2_ws/src/dsr_m0609_nmpc/c_generated_solver_kinematic \
 
 ocp_cython_o: ocp_cython_c
 	$(CC) $(ACADOS_FLAGS) -c -O2 \
@@ -151,7 +150,7 @@ sim_cython_c: sim_shared_lib
 	-o acados_sim_solver_pyx.c \
 	-I $(INCLUDE_PATH)/../interfaces/acados_template/acados_template \
 	$(INCLUDE_PATH)/../interfaces/acados_template/acados_template/acados_sim_solver_pyx.pyx \
-	-I $(CURDIR) \
+	-I /home/minhduc/ros2_ws/src/dsr_m0609_nmpc/c_generated_solver_kinematic \
 
 sim_cython_o: sim_cython_c
 	$(CC) $(ACADOS_FLAGS) -c -O2 \

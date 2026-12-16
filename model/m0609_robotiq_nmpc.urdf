@@ -50,7 +50,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://dsr_description2/meshes/m0609_white/MF0609_0_0.dae" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://dsr_description2/meshes/m0609_blue/MF0609_0_0.dae" scale="0.001 0.001 0.001"/>
       </geometry>
     </visual>
   </link>
@@ -78,7 +78,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://dsr_description2/meshes/m0609_white/MF0609_1_0.dae" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://dsr_description2/meshes/m0609_blue/MF0609_1_0.dae" scale="0.001 0.001 0.001"/>
       </geometry>
     </visual>
   </link>
@@ -106,7 +106,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://dsr_description2/meshes/m0609_white/MF0609_2_0.dae" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://dsr_description2/meshes/m0609_blue/MF0609_2_0.dae" scale="0.001 0.001 0.001"/>
       </geometry>
     </visual>
     <collision>
@@ -118,7 +118,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://dsr_description2/meshes/m0609_white/MF0609_2_1.dae" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://dsr_description2/meshes/m0609_blue/MF0609_2_1.dae" scale="0.001 0.001 0.001"/>
       </geometry>
     </visual>
     <collision>
@@ -130,7 +130,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://dsr_description2/meshes/m0609_white/MF0609_2_2.dae" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://dsr_description2/meshes/m0609_blue/MF0609_2_2.dae" scale="0.001 0.001 0.001"/>
       </geometry>
     </visual>
   </link>
@@ -158,7 +158,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://dsr_description2/meshes/m0609_white/MF0609_3_0.dae" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://dsr_description2/meshes/m0609_blue/MF0609_3_0.dae" scale="0.001 0.001 0.001"/>
       </geometry>
     </visual>
   </link>
@@ -186,7 +186,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://dsr_description2/meshes/m0609_white/MF0609_4_0.dae" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://dsr_description2/meshes/m0609_blue/MF0609_4_0.dae" scale="0.001 0.001 0.001"/>
       </geometry>
     </visual>
     <collision>
@@ -198,7 +198,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://dsr_description2/meshes/m0609_white/MF0609_4_1.dae" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://dsr_description2/meshes/m0609_blue/MF0609_4_1.dae" scale="0.001 0.001 0.001"/>
       </geometry>
     </visual>
   </link>
@@ -226,7 +226,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://dsr_description2/meshes/m0609_white/MF0609_5_0.dae" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://dsr_description2/meshes/m0609_blue/MF0609_5_0.dae" scale="0.001 0.001 0.001"/>
       </geometry>
     </visual>
   </link>
@@ -254,7 +254,7 @@
     <visual>
       <origin rpy="0 0 0" xyz="0 0 0"/>
       <geometry>
-        <mesh filename="package://dsr_description2/meshes/m0609_white/MF0609_6_0.dae" scale="0.001 0.001 0.001"/>
+        <mesh filename="package://dsr_description2/meshes/m0609_blue/MF0609_6_0.dae" scale="0.001 0.001 0.001"/>
       </geometry>
     </visual>
   </link>

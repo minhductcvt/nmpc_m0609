@@ -1,72 +1,131 @@
-# nmpc_m0609
+# Real-Time 100 Hz CBF-NMPC & RGB-D Vision Pick-and-Place for Doosan M0609
 
-day la ban mo phong bo dieu khien NMPC cho robot **Doosan M0609** gắn module **Doosan SVM**, tay kẹp **Robotiq 2F-85**, camera **RealSense D435**, mô phỏng trên **ROS 2 Jazzy + Gazebo Harmonic**.
-
----
-
-## 1. Tính năng chính
-- **Bộ điều khiển NMPC (`acados` + C++ 50 Hz):** Tránh va chạm toàn thân (`elbow → ee`), tránh va chạm kể cả khi robot đang đứng yên tại `HOME`, quỹ đạo vòng cung vượt vật cản trơn tru.
-- **2 Kịch bản Gazebo:**
-  - **Bản 1 — Thanh Ray (Mặc định):** Bàn gỗ `110 × 40 cm`, băng tải cấp phôi có khung ranh giới Ô gắp, thanh ray `40 cm` xoay `90°` mang trụ cản Vàng (`Ø10 × 26 cm`), lưới xếp `2×2` và vùng trống Manual.
-  - **Bản 2 — Vật Động:** Trụ Vàng di chuyển quỹ đạo **Tròn** hoặc **Zigzag** quanh vùng trống `30 cm` giữa băng tải và `HOME`.
-- **Vision & Tab 3 (`3. Vision Pick`):**
-  - Nhận diện đồng thời **Phôi Vuông Cam (`6×6×6 cm`)**, **Phôi Trụ Xanh (`Ø6×6 cm`)**, và **Trụ Cản Vàng (`Ø10×26 cm`)**.
-  - Khóa vùng gắp theo đúng ranh giới Ô gắp trên băng tải (`y ∈ [-0.495, -0.295] m`), có nút **Chạy Băng Tải** đưa phôi vào ô.
-  - Hỗ trợ 2 chế độ: **Auto Liên Tục (Xếp Ô 2×2)** và **Manual 1 Lần (Vùng Trống)**.
+Real-time whole-body collision-free **2nd-Order CBF-NMPC (100 Hz)**, **6-DOF QP Safety Filter**, custom **YOLO11s-Seg RGB-D perception**, and **4-bar Robotiq 2F-85 gripper synchronization** for a **Doosan M0609** 6-DOF collaborative robot — running seamlessly across **Gazebo Harmonic** simulation and real hardware (**ROS 2 Jazzy + Intel RealSense D435i**).
 
 ---
 
-## 2. Cài đặt tự động trên máy mới (Ubuntu 24.04 + ROS 2 Jazzy)
+## Key Technical Highlights
 
-Trên một máy tính hoàn toàn mới, chỉ cần clone repo này vào workspace bất kỳ (ví dụ `~/doosan_ws/src`) và chạy file `setup_environment.sh` — script sẽ tự cài ROS 2/Gazebo/OpenCV/PyQt5, tải và biên dịch `acados`, clone `doosan-robot2`, build lại solver NMPC và `colcon build`:
+1. **100 Hz C++ 2nd-Order CBF-NMPC (`acados` RTI) + 6-DOF QP Safety Filter** ([`src/m0609_nmpc_node.cpp`](src/m0609_nmpc_node.cpp), [`scripts/generate_kinematic_nmpc.py`](scripts/generate_kinematic_nmpc.py))
+   - Formulates joint-space double-integrator dynamics ($q, \dot{q}, a = \ddot{q}$) directly inside `acados` with hard joint acceleration limits and **Braking-Distance Control Barrier Functions ($h_b$)** for whole-body **6-sphere** collision avoidance against multiple static/dynamic obstacles and human hands.
+   - Couples the 100 Hz NMPC planner with a fast **6-variable QP Safety Filter** ($\approx 0.007\text{ ms}$), online braking-capacity runtime monitor (`F1/F2`), straight-line Cartesian reference tracking, and direct 100 Hz `servoj_rt_stream` control for the real Doosan M0609.
 
+2. **YOLO11s-Seg RGB-D Perception & Occlusion-Aware Tracking** ([`scripts/dsr_vision_node.py`](scripts/dsr_vision_node.py))
+   - Custom-trained **YOLO11s-Seg** (`models/m0609_seg_v3.pt`, 10 classes: 6 workpieces, 2 obstacle types, human hand, and robot arm) achieving **5.8 ms/frame (~171 FPS)** on an RTX 4050 Laptop GPU.
+   - 3D depth deprojection (`base_link` frame) via direct `pyrealsense2` capture (Real mode) or Gazebo ground-truth pose bridge (Sim mode), paired with robot-mask occlusion guards, remembered occluded static obstacles, and damped velocity prediction for human hands.
+
+3. **Physics-Faithful Robotiq 2F-85 4-Bar Linkage Sync in Gazebo** ([`src/m0609_nmpc_node.cpp`](src/m0609_nmpc_node.cpp), [`model/m0609_gz_robotiq.urdf`](model/m0609_gz_robotiq.urdf))
+   - Enforces closed-loop **4-bar parallelogram kinematics** (`updateSimGripper4Bar100Hz`) at 100 Hz so both fingertip pads stay strictly parallel under contact load (`splay <= 0.014 rad`), preventing outward tip splay and achieving clean physical pick-lift-release of 60 mm cylinders (`+14.71 cm` lift hold) and cubes (`+15.89 cm` lift hold) with zero drops.
+
+4. **Unified 3-Tab Control Studio & 7-Stage VGR Pick-and-Place FSM** ([`scripts/dsr_teach_pendant_gui.py`](scripts/dsr_teach_pendant_gui.py))
+   - PyQt5 operator interface featuring live camera overlay, real-time 2D whole-body safety radar, a **3x2 multi-class sorting tray** (`orange_cube`, `green_box`, `black_box`, `orange_cyl`, `green_cyl`, `black_cyl`), manual placement confirmation, and dual-knuckle symmetry + tip-splay verification (`GRASP_VERIFY`).
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+  Cam["Intel RealSense D435i / Gazebo Sim"] -->|"RGB-D / Pose_V"| Vision["dsr_vision_node.py<br/>YOLO11s-Seg + 3D Tracking"]
+  Vision -->|"/vision/status, /nmpc/obstacles_array"| GUI["dsr_teach_pendant_gui.py<br/>3-Tab Control Studio + 7-Stage VGR FSM"]
+  Vision -->|"/nmpc/obstacles_array (vx, vy, r, z_top)"| NMPC["m0609_nmpc_node.cpp (100 Hz)<br/>acados 2nd-Order CBF-NMPC + QP Filter + 4-Bar Gripper Sync"]
+  GUI -->|"/nmpc/target_ee_pose, /gripper/target_width_mm"| NMPC
+  NMPC -->|"/dsr_position_controller/commands & /gripper_position_controller/commands"| Sim["Gazebo Harmonic + gz_ros2_control"]
+  NMPC -->|"/dsr01/servoj_rt_stream (100 Hz)"| Real["Real Doosan M0609 + Modbus 2F-85"]
+```
+
+---
+
+## Quantitative Benchmark Results
+
+All scenarios were evaluated against an unprotected nominal controller (`None`) and a 1st-order `Baseline` using [`scripts/benchmark_nmpc_report.py`](scripts/benchmark_nmpc_report.py) ([JSON summary](docs/nmpc_benchmark_results.json) | [Interactive HTML Report](docs/nmpc_benchmark_report.html)):
+
+| Scenario | Method | Collision | Min Clearance ($h_{\min}$) | Goal Reached | Mean / p99 Cycle Time |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **S1 — Static Obstacle** | `None` | Yes | `-83.7 mm` | Yes | `4.10 ms` / `5.10 ms` |
+| | `Baseline` | No | `26.9 mm` | Yes | `4.29 ms` / `8.97 ms` |
+| | **`Proposed`** | **No** | **`26.0 mm`** | **Yes** | **`4.29 ms` / `5.64 ms`** |
+| **S2 — Dynamic Crossing** | `None` | Yes | `-79.9 mm` | Yes | `3.92 ms` / `4.30 ms` |
+| | `Baseline` | No | `19.1 mm` | Yes | `4.11 ms` / `5.37 ms` |
+| | **`Proposed`** | **No** | **`26.4 mm`** | **Yes** | **`4.25 ms` / `8.83 ms`** |
+| **S3 — High-Speed Dynamic** | `None` | Yes | `-58.4 mm` | Yes | `4.06 ms` / `6.93 ms` |
+| | `Baseline` | Yes | `-4.3 mm` | Yes | `4.18 ms` / `7.14 ms` |
+| | **`Proposed`** | **No** | **`8.8 mm`** | **Yes** | **`4.53 ms` / `9.30 ms`** |
+| **S4 — Multi-Obstacle + Hand** | `None` | Yes | `-61.8 mm` | Yes | `4.17 ms` / `4.43 ms` |
+| | `Baseline` | No | `10.4 mm` | Yes | `4.05 ms` / `5.63 ms` |
+| | **`Proposed`** | **No** | **`13.5 mm`** | **Yes** | **`4.27 ms` / `7.60 ms`** |
+
+- **100 Hz Real-Robot Loop Verification:** `100.22 Hz` closed-loop rate, `dt_mean = 10.00 ms` (`dt_p99 = 10.98 ms`), `h_min = 18.6 mm`, `coll = False`, mean solver time `4.53 ms`, QP filter `0.007 ms` (`p99 = 5.20 ms < 10 ms` budget).
+- **Live Gazebo Physical Grasp Verification (60 mm Workpieces):**
+  - Green Cylinder: `width = 56.8 mm`, `splay = 0.0140 rad`, `+14.71 cm` lift & 2.0 s hold (`0` drops).
+  - Orange Cube: `width = 56.8 mm`, `splay = 0.0139 rad`, `+15.89 cm` lift & 2.0 s hold (`0` drops).
+
+---
+
+## Repository Structure
+
+```text
+dsr_m0609_nmpc/
+├── src/m0609_nmpc_node.cpp              # 100 Hz C++ 2nd-Order CBF-NMPC, QP Safety Filter & 4-bar gripper sync
+├── scripts/
+│   ├── generate_kinematic_nmpc.py       # acados OCP & CasADi symbolic kinematics/CBF generator
+│   ├── dsr_vision_node.py               # YOLO11s-Seg + RealSense D435i / Gazebo Sim perception node
+│   ├── dsr_teach_pendant_gui.py         # 3-Tab PyQt5 Control Studio & 7-stage VGR pick-and-place FSM
+│   ├── dynamic_obstacle_node.py         # Gazebo Harmonic moving obstacle & human-hand scenarios
+│   ├── benchmark_nmpc_report.py         # Automated S1-S4 safety & 100 Hz real-time benchmark suite
+│   ├── calibrate_camera_4pts.py         # 4-point D435i-to-base extrinsics calibration tool
+│   ├── capture_realsense_dataset.py     # RealSense D435i dataset capture GUI
+│   ├── extract_dataset_frames.py        # Video frame extractor for dataset curation
+│   ├── pick_and_place_mission.py        # Standalone scripted pick-and-place mission client
+│   └── train_yolo_v3.py                 # YOLO11s-Seg training entry point
+├── c_generated_solver_kinematic/        # Pre-generated acados C solver for zero-codegen builds
+├── launch/                              # gazebo_pick_and_place, real_vision, nmpc, teach_pendant launches
+├── config/                              # Controller parameters & calibrated D435i extrinsics
+├── model/                               # Doosan M0609 + SVM + Robotiq 2F-85 URDFs
+├── worlds/                              # Gazebo Harmonic SDF worlds (static rail & dynamic obstacle)
+├── models/m0609_seg_v3.pt               # Trained YOLO11s-Seg weights (10 classes)
+└── docs/                                # Benchmark HTML/JSON reports, calibration & real-robot notes
+```
+
+---
+
+## Quick Start
+
+### 1. Automated Setup (Ubuntu 24.04 + ROS 2 Jazzy)
 ```bash
-mkdir -p ~/doosan_ws/src
-cd ~/doosan_ws/src
+mkdir -p ~/ros2_ws/src
+cd ~/ros2_ws/src
 git clone https://github.com/minhductcvt/nmpc_m0609.git dsr_m0609_nmpc
-
 cd dsr_m0609_nmpc
 chmod +x setup_environment.sh
 ./setup_environment.sh
 ```
 
-> *(Mở xem sơ đồ thiết kế trạm máy offline bằng trình duyệt: mở file `docs/cell_layout_blueprint.html`)*
-
----
-
-## 3. Hướng dẫn khởi động & thao tác GUI
-
-### Khởi động giao diện Teach Pendant
-Mở Terminal tại thư mục workspace (ví dụ `~/doosan_ws`) và chạy:
+### 2. Launch Unified Control Studio (Recommended)
 ```bash
-cd ~/doosan_ws
+cd ~/ros2_ws
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
 ros2 launch dsr_m0609_nmpc teach_pendant.launch.py
 ```
+From the **Control Studio** window, select **`Sim Gazebo`** or **`Real Bàn Thật`** and click **`Bật Tất Cả`** to start Gazebo / Real robot links, the 100 Hz CBF-NMPC solver, and the Vision node together.
 
-### Quy trình vận hành chuẩn trên GUI (6 Tab)
+### 3. Modular Launches & Benchmark
+```bash
+# Gazebo Harmonic simulation cell (static rail or dynamic obstacle world)
+ros2 launch dsr_m0609_nmpc gazebo_pick_and_place.launch.py
 
-1. **Khởi động Gazebo & Bộ điều khiển NMPC (`Tab 6. Process`):**
-   - Sang tab **`6. Process`**.
-   - Bấm **`▶ Bật Gazebo`** (mặc định mở bản Thanh Ray; muốn chuyển sang bản Vật Động Tròn/Zigzag thì sang tab **`2. Dynamic Lab`** để chọn).
-   - Đợi cửa sổ Gazebo Sim hiện lên robot Doosan M0609 xong, bấm **`▶ Bật NMPC Solver`**.
-   - *(Tuỳ chọn)* Bấm **`▶ Bật Vision Node`** ngay tại đây hoặc bật ở Tab 3.
+# Real D435i USB 3.2 direct capture + calibrated extrinsics + YOLO11s-Seg
+ros2 launch dsr_m0609_nmpc real_vision.launch.py use_real_extrinsics:=true
 
-2. **Chuyển kịch bản Vật Cản (`Tab 2. Dynamic Lab`):**
-   - **Bản 1 (Thanh Ray - Mặc định):** Có thể tick **`Trượt trụ cản qua lại trên thanh ray`** để cho trụ Vàng chạy dọc ray (robot đứng ở `HOME` sẽ tự nhấc né).
-   - **Bản 2 (Vật Động):** Chọn **`Vật Cản Động`**, sau đó bấm **`Quỹ Đạo Tròn`** hoặc **`Quỹ Đạo Zigzag`**, điều chỉnh tốc độ (`0.3x – 2.5x`) hoặc bấm **`⏸ Tạm Dừng / Tiếp Tục`**.
+# Reproduce S1-S4 safety & 100 Hz timing benchmark (generates docs/nmpc_benchmark_report.html)
+python3 src/dsr_m0609_nmpc/scripts/benchmark_nmpc_report.py --quick
+```
 
-3. **Gắp & Xếp Phôi Tự Động / Thủ Công (`Tab 3. Vision Pick`):**
-   - Bấm **`▶ Bật Vision`** ở góc trên khung camera D435 để hiện nhận diện 3D + khung **`O GAP VAT`** trên băng tải.
-   - Kiểm tra mục **`1. Phôi Nhận Diện Trên Băng Tải`**: danh sách hiển thị đồng thời **Vuông Cam** và **Trụ Xanh** kèm trạng thái (`🟢 TRONG Ô GẮP` hoặc `🟡 Chờ ngoài ô gắp`).
-   - Bấm **`🏭 Chạy Băng Tải (Đưa vào Ô gắp)`** nếu phôi vẫn đang nằm ngoài vạch ranh giới băng tải.
-   - Chọn 1 trong 2 chế độ ở mục **`2. Chế Độ Gắp`**:
-     - **`🤖 Auto Liên Tục (Xếp Ô 2×2)`**: Bấm **`▶ CHẠY AUTO LIÊN TỤC`** → robot tự gắp phôi trong ô gắp, bay vòng cung vượt trụ Vàng, xếp Vuông Cam vào ô Cam và Trụ Xanh vào ô Xanh của lưới `2×2` (tự đẩy phôi tiếp theo nếu tick `Tự đẩy phôi băng tải`).
-     - **`🖐️ Manual 1 Lần (Vùng Trống)`**: Chọn phôi muốn gắp (Cam hoặc Xanh), dùng cụm **`Jog XYZ + R`** đưa tay máy vào vùng trống `+Y` rồi bấm **`📍 XÁC NHẬN VỊ TRÍ ĐẶT`**, sau đó bấm **`▶ CHẠY MANUAL 1 LẦN`** để thực hiện đúng 1 chu trình.
-   - Bấm **`🔄 Reset Ô & Phôi`** để đặt lại 2 phôi lên băng tải và làm mới bộ đếm `2×2`.
+---
 
-4. **Các Tab còn lại:**
-   - **`1. Control & Safety`**: Radar 2D, theo dõi khoảng cách an toàn 3D theo thời gian thực, điều khiển khớp/Jog 6-DOF và thanh trượt kẹp Robotiq 2F-85.
-   - **`4. Task Builder`**: Dạy điểm và soạn chuỗi lệnh `MoveJ` / `MoveNMPC` / `Gripper` / `Wait`.
-   - **`5. NMPC Setup`**: Chỉnh trực tiếp tọa độ vật cản tĩnh & ngưỡng khoảng cách an toàn.
+## Documentation
+- [NMPC Benchmark Report (HTML)](docs/nmpc_benchmark_report.html)
+- [Camera Calibration Notes](docs/CAMERA_CALIBRATION_NOTES.md)
+- [Real Robot Connection Notes](docs/REAL_ROBOT_CONNECTION_NOTES.md)
+- [Offline Cell Layout Blueprint](docs/cell_layout_blueprint.html)

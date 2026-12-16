@@ -24,7 +24,7 @@
 #include "m0609_kinematic_nmpc_model/m0609_kinematic_nmpc_model.h"
 #include "acados_sim_solver_ocp_m0609_kinematic_nmpc_41c0c9b9.h"
 // initial value of stagewise parameters
-static const double p_init[] = {0.45,0,0.15,0.05,0.25,};
+static const double p_init[] = {-0.45,0,0.15,0.05,0.25,0,0,10,10,0.05,0.03,0.1,0,0,10,-10,0.05,0.03,0.1,0,0,};
 
 // ** solver data **
 
@@ -172,8 +172,8 @@ int ocp_m0609_kinematic_nmpc_41c0c9b9_acados_sim_create(ocp_m0609_kinematic_nmpc
 
     /* initialize input */
     // x
-    double x0[6];
-    for (int ii = 0; ii < 6; ii++)
+    double x0[12];
+    for (int ii = 0; ii < 12; ii++)
         x0[ii] = 0.0;
 
     sim_in_set(ocp_m0609_kinematic_nmpc_41c0c9b9_sim_config, ocp_m0609_kinematic_nmpc_41c0c9b9_sim_dims,
@@ -181,19 +181,19 @@ int ocp_m0609_kinematic_nmpc_41c0c9b9_acados_sim_create(ocp_m0609_kinematic_nmpc
 
 
     // u
-    double u0[6];
-    for (int ii = 0; ii < 6; ii++)
+    double u0[7];
+    for (int ii = 0; ii < 7; ii++)
         u0[ii] = 0.0;
 
     sim_in_set(ocp_m0609_kinematic_nmpc_41c0c9b9_sim_config, ocp_m0609_kinematic_nmpc_41c0c9b9_sim_dims,
                ocp_m0609_kinematic_nmpc_41c0c9b9_sim_in, "u", u0);
 
     // S_forw
-    double S_forw[72];
-    for (int ii = 0; ii < 72; ii++)
+    double S_forw[228];
+    for (int ii = 0; ii < 228; ii++)
         S_forw[ii] = 0.0;
-    for (int ii = 0; ii < 6; ii++)
-        S_forw[ii + ii * 6 ] = 1.0;
+    for (int ii = 0; ii < 12; ii++)
+        S_forw[ii + ii * 12 ] = 1.0;
 
 
     sim_in_set(ocp_m0609_kinematic_nmpc_41c0c9b9_sim_config, ocp_m0609_kinematic_nmpc_41c0c9b9_sim_dims,

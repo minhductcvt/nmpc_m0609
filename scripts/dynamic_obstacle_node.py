@@ -67,15 +67,15 @@ class DynamicObstacleNode(Node):
         self.circle_theta = 0.0
         self.rail_phase = 0.0
         self.rng = random.Random()
-        self.last_ox = 0.545
-        self.last_oy = -0.140
+        self.last_ox = -0.545
+        self.last_oy = 0.140
         self.last_yaw = 0.0
 
-        # Erratic Zigzag state strictly inside 30cm mid-zone [0.32..0.58, -0.24..-0.04] between HOME and conveyor
+        # Erratic Zigzag state strictly inside 30cm mid-zone [-0.58..-0.32, +0.04..+0.24] (-X world)
         self.zz_side = 1
-        self.zz_pos = [0.45, -0.22]
-        self.zz_start = [0.45, -0.22]
-        self.zz_target = [0.52, -0.05]
+        self.zz_pos = [-0.45, 0.22]
+        self.zz_start = [-0.45, 0.22]
+        self.zz_target = [-0.52, 0.05]
         self.zz_seg_dur = 1.2
         self.zz_seg_t = 0.0
         self.zz_vel = [0.0, 0.0]
@@ -108,14 +108,14 @@ class DynamicObstacleNode(Node):
     def _pick_next_zigzag_segment(self):
         self.zz_start = list(self.zz_pos)
         self.zz_side *= -1
-        # Unpredictable bounce across Y inside the 30cm mid-zone [-0.24..-0.04]
-        next_y = -0.14 + self.zz_side * self.rng.uniform(0.055, 0.095)
-        if self.zz_pos[0] > 0.45:
-            next_x = self.rng.uniform(0.32, 0.44)
+        # Unpredictable bounce across Y inside the 30cm mid-zone [+0.04..+0.24]
+        next_y = 0.14 + self.zz_side * self.rng.uniform(0.055, 0.095)
+        if self.zz_pos[0] < -0.45:
+            next_x = -self.rng.uniform(0.32, 0.44)
         else:
-            next_x = self.rng.uniform(0.46, 0.58)
+            next_x = -self.rng.uniform(0.46, 0.58)
         if self.rng.random() < 0.30:
-            next_x = self.rng.uniform(0.33, 0.57)
+            next_x = -self.rng.uniform(0.33, 0.57)
         self.zz_target = [next_x, next_y]
         dist = math.hypot(next_x - self.zz_start[0], next_y - self.zz_start[1])
         base_speed = self.rng.uniform(0.16, 0.30) * self.speed_scale
@@ -154,7 +154,7 @@ class DynamicObstacleNode(Node):
                 vx = amp_x * freq * math.cos(self.rail_phase)
             else:
                 vx = 0.0
-            ox = 0.50 + amp_x * math.sin(self.rail_phase)
+            ox = -0.50 - amp_x * math.sin(self.rail_phase)
             oy = 0.0
             vy = 0.0
             orad = CIRCLE_RADIUS
@@ -164,16 +164,16 @@ class DynamicObstacleNode(Node):
             self._send_gz_pose("obstacle_rail_yellow", ox, oy, 0.894, 0.0, svc=RAIL_SET_POSE_SVC)
 
         elif self.mode == "circle":
-            cx, cy, r_orb = 0.45, -0.14, 0.095
+            cx, cy, r_orb = -0.45, 0.14, 0.095
             omega = 1.25 * self.speed_scale
             if not self.paused:
                 self.circle_theta = (self.circle_theta + omega * dt) % (2.0 * math.pi)
-                vx = -r_orb * omega * math.sin(self.circle_theta)
-                vy = r_orb * omega * math.cos(self.circle_theta)
+                vx = r_orb * omega * math.sin(self.circle_theta)
+                vy = -r_orb * omega * math.cos(self.circle_theta)
             else:
                 vx, vy = 0.0, 0.0
-            ox = cx + r_orb * math.cos(self.circle_theta)
-            oy = cy + r_orb * math.sin(self.circle_theta)
+            ox = cx - r_orb * math.cos(self.circle_theta)
+            oy = cy - r_orb * math.sin(self.circle_theta)
             orad = CIRCLE_RADIUS
             mode_id = 1.0
             self.last_ox, self.last_oy, self.last_yaw = ox, oy, self.circle_theta
@@ -196,8 +196,8 @@ class DynamicObstacleNode(Node):
                 nx, ny = -dy_seg / seg_len, dx_seg / seg_len
                 weave = 0.018 * math.sin(math.pi * u) * math.sin(2.0 * math.pi * u + self.zz_phase)
 
-                ox = max(0.32, min(0.58, lx + weave * nx))
-                oy = max(-0.24, min(-0.04, ly + weave * ny))
+                ox = max(-0.58, min(-0.32, lx + weave * nx))
+                oy = max(0.04, min(0.24, ly + weave * ny))
                 vx = (ox - prev_x) / dt
                 vy = (oy - prev_y) / dt
                 self.zz_pos = [ox, oy]

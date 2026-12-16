@@ -68,7 +68,7 @@
 #define NSGN   OCP_M0609_KINEMATIC_NMPC_41C0C9B9_NSGN
 #define NSBXN  OCP_M0609_KINEMATIC_NMPC_41C0C9B9_NSBXN
 // initial value of stagewise parameters
-static const double p_init[] = {0.45,0,0.15,0.05,0.25,};
+static const double p_init[] = {-0.45,0,0.15,0.05,0.25,0,0,10,10,0.05,0.03,0.1,0,0,10,-10,0.05,0.03,0.1,0,0,};
 
 
 
@@ -227,7 +227,7 @@ static ocp_nlp_dims* ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_dimen
     nsbx[0] = 0;
     ns[0] = NS0;
     
-    nbxe[0] = 6;
+    nbxe[0] = 12;
     
     ny[0] = NY0;
     nh[0] = NH0;
@@ -468,12 +468,7 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
         cost_scaling[17] = 0.05;
         cost_scaling[18] = 0.05;
         cost_scaling[19] = 0.05;
-        cost_scaling[20] = 0.05;
-        cost_scaling[21] = 0.05;
-        cost_scaling[22] = 0.05;
-        cost_scaling[23] = 0.05;
-        cost_scaling[24] = 0.05;
-        cost_scaling[25] = 1;
+        cost_scaling[20] = 1;
         for (int i = 0; i <= N; i++)
         {
             ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, i, "scaling", &cost_scaling[i]);
@@ -486,6 +481,7 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     /**** Cost ****/
     double* yref_0 = calloc(NY0, sizeof(double));
     // change only the non-zero elements:
+    yref_0[24] = 1;
     ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, 0, "yref", yref_0);
     free(yref_0);
 
@@ -497,22 +493,30 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     W_0[3+(NY0) * 3] = 120;
     W_0[4+(NY0) * 4] = 120;
     W_0[5+(NY0) * 5] = 120;
-    W_0[6+(NY0) * 6] = 0.2;
-    W_0[7+(NY0) * 7] = 0.6;
-    W_0[8+(NY0) * 8] = 0.8;
+    W_0[6+(NY0) * 6] = 0.1;
+    W_0[7+(NY0) * 7] = 0.5;
+    W_0[8+(NY0) * 8] = 0.6;
     W_0[9+(NY0) * 9] = 1.5;
-    W_0[10+(NY0) * 10] = 0.8;
-    W_0[11+(NY0) * 11] = 0.8;
-    W_0[12+(NY0) * 12] = 0.08;
-    W_0[13+(NY0) * 13] = 0.08;
-    W_0[14+(NY0) * 14] = 0.08;
-    W_0[15+(NY0) * 15] = 0.08;
-    W_0[16+(NY0) * 16] = 0.08;
-    W_0[17+(NY0) * 17] = 0.08;
+    W_0[10+(NY0) * 10] = 0.6;
+    W_0[11+(NY0) * 11] = 0.6;
+    W_0[12+(NY0) * 12] = 1.6;
+    W_0[13+(NY0) * 13] = 1.6;
+    W_0[14+(NY0) * 14] = 1.6;
+    W_0[15+(NY0) * 15] = 1.6;
+    W_0[16+(NY0) * 16] = 1.6;
+    W_0[17+(NY0) * 17] = 1.6;
+    W_0[18+(NY0) * 18] = 0.12;
+    W_0[19+(NY0) * 19] = 0.12;
+    W_0[20+(NY0) * 20] = 0.12;
+    W_0[21+(NY0) * 21] = 0.12;
+    W_0[22+(NY0) * 22] = 0.12;
+    W_0[23+(NY0) * 23] = 0.12;
+    W_0[24+(NY0) * 24] = 20;
     ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, 0, "W", W_0);
     free(W_0);
     double* yref = calloc(NY, sizeof(double));
     // change only the non-zero elements:
+    yref[24] = 1;
 
     for (int i = 1; i < N; i++)
     {
@@ -527,18 +531,25 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     W[3+(NY) * 3] = 120;
     W[4+(NY) * 4] = 120;
     W[5+(NY) * 5] = 120;
-    W[6+(NY) * 6] = 0.2;
-    W[7+(NY) * 7] = 0.6;
-    W[8+(NY) * 8] = 0.8;
+    W[6+(NY) * 6] = 0.1;
+    W[7+(NY) * 7] = 0.5;
+    W[8+(NY) * 8] = 0.6;
     W[9+(NY) * 9] = 1.5;
-    W[10+(NY) * 10] = 0.8;
-    W[11+(NY) * 11] = 0.8;
-    W[12+(NY) * 12] = 0.08;
-    W[13+(NY) * 13] = 0.08;
-    W[14+(NY) * 14] = 0.08;
-    W[15+(NY) * 15] = 0.08;
-    W[16+(NY) * 16] = 0.08;
-    W[17+(NY) * 17] = 0.08;
+    W[10+(NY) * 10] = 0.6;
+    W[11+(NY) * 11] = 0.6;
+    W[12+(NY) * 12] = 1.6;
+    W[13+(NY) * 13] = 1.6;
+    W[14+(NY) * 14] = 1.6;
+    W[15+(NY) * 15] = 1.6;
+    W[16+(NY) * 16] = 1.6;
+    W[17+(NY) * 17] = 1.6;
+    W[18+(NY) * 18] = 0.12;
+    W[19+(NY) * 19] = 0.12;
+    W[20+(NY) * 20] = 0.12;
+    W[21+(NY) * 21] = 0.12;
+    W[22+(NY) * 22] = 0.12;
+    W[23+(NY) * 23] = 0.12;
+    W[24+(NY) * 24] = 20;
 
     for (int i = 1; i < N; i++)
     {
@@ -558,12 +569,18 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     W_e[3+(NYN) * 3] = 240;
     W_e[4+(NYN) * 4] = 240;
     W_e[5+(NYN) * 5] = 240;
-    W_e[6+(NYN) * 6] = 0.4;
-    W_e[7+(NYN) * 7] = 1.2;
-    W_e[8+(NYN) * 8] = 1.6;
+    W_e[6+(NYN) * 6] = 0.2;
+    W_e[7+(NYN) * 7] = 1;
+    W_e[8+(NYN) * 8] = 1.2;
     W_e[9+(NYN) * 9] = 3;
-    W_e[10+(NYN) * 10] = 1.6;
-    W_e[11+(NYN) * 11] = 1.6;
+    W_e[10+(NYN) * 10] = 1.2;
+    W_e[11+(NYN) * 11] = 1.2;
+    W_e[12+(NYN) * 12] = 3.2;
+    W_e[13+(NYN) * 13] = 3.2;
+    W_e[14+(NYN) * 14] = 3.2;
+    W_e[15+(NYN) * 15] = 3.2;
+    W_e[16+(NYN) * 16] = 3.2;
+    W_e[17+(NYN) * 17] = 3.2;
     ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, N, "W", W_e);
     free(W_e);
 
@@ -576,26 +593,74 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     double* zl = zlumem+NS*2;
     double* zu = zlumem+NS*3;
     // change only the non-zero elements:
-    Zl[0] = 40000;
-    Zl[1] = 40000;
-    Zl[2] = 40000;
-    Zl[3] = 40000;
-    Zl[4] = 40000;
-    Zl[5] = 40000;
-    Zl[6] = 40000;
-    Zl[7] = 40000;
-    Zl[8] = 40000;
-    Zl[9] = 40000;
-    zl[0] = 4000;
-    zl[1] = 4000;
-    zl[2] = 4000;
-    zl[3] = 4000;
-    zl[4] = 4000;
-    zl[5] = 4000;
-    zl[6] = 4000;
-    zl[7] = 4000;
-    zl[8] = 4000;
-    zl[9] = 4000;
+    Zl[0] = 8000;
+    Zl[1] = 8000;
+    Zl[2] = 8000;
+    Zl[3] = 8000;
+    Zl[4] = 5000;
+    Zl[5] = 5000;
+    Zl[6] = 5000;
+    Zl[7] = 5000;
+    Zl[8] = 5000;
+    Zl[9] = 5000;
+    Zl[10] = 5000;
+    Zl[11] = 5000;
+    Zl[12] = 2500;
+    Zl[13] = 2500;
+    Zl[14] = 2500;
+    Zl[15] = 2500;
+    Zl[16] = 2500;
+    Zl[17] = 2500;
+    Zl[18] = 2500;
+    Zl[19] = 2500;
+    Zl[20] = 5000;
+    Zl[21] = 5000;
+    Zl[22] = 5000;
+    Zl[23] = 5000;
+    Zl[24] = 5000;
+    Zl[25] = 5000;
+    Zl[26] = 5000;
+    Zl[27] = 5000;
+    Zl[28] = 6000;
+    Zl[29] = 6000;
+    Zu[0] = 8000;
+    Zu[1] = 8000;
+    Zu[2] = 8000;
+    Zu[3] = 8000;
+    zl[0] = 1500;
+    zl[1] = 1500;
+    zl[2] = 1500;
+    zl[3] = 1500;
+    zl[4] = 800;
+    zl[5] = 800;
+    zl[6] = 800;
+    zl[7] = 800;
+    zl[8] = 800;
+    zl[9] = 800;
+    zl[10] = 800;
+    zl[11] = 800;
+    zl[12] = 400;
+    zl[13] = 400;
+    zl[14] = 400;
+    zl[15] = 400;
+    zl[16] = 400;
+    zl[17] = 400;
+    zl[18] = 400;
+    zl[19] = 400;
+    zl[20] = 800;
+    zl[21] = 800;
+    zl[22] = 800;
+    zl[23] = 800;
+    zl[24] = 800;
+    zl[25] = 800;
+    zl[26] = 800;
+    zl[27] = 800;
+    zl[28] = 1000;
+    zl[29] = 1000;
+    zu[0] = 1500;
+    zu[1] = 1500;
+    zu[2] = 1500;
+    zu[3] = 1500;
 
     for (int i = 1; i < N; i++)
     {
@@ -615,26 +680,58 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     double* zu_e = zluemem+NSN*3;
 
     // change only the non-zero elements:
-    Zl_e[0] = 40000;
-    Zl_e[1] = 40000;
-    Zl_e[2] = 40000;
-    Zl_e[3] = 40000;
-    Zl_e[4] = 40000;
-    Zl_e[5] = 40000;
-    Zl_e[6] = 40000;
-    Zl_e[7] = 40000;
-    Zl_e[8] = 40000;
-    Zl_e[9] = 40000;
-    zl_e[0] = 4000;
-    zl_e[1] = 4000;
-    zl_e[2] = 4000;
-    zl_e[3] = 4000;
-    zl_e[4] = 4000;
-    zl_e[5] = 4000;
-    zl_e[6] = 4000;
-    zl_e[7] = 4000;
-    zl_e[8] = 4000;
-    zl_e[9] = 4000;
+    Zl_e[0] = 8000;
+    Zl_e[1] = 8000;
+    Zl_e[2] = 8000;
+    Zl_e[3] = 8000;
+    Zl_e[4] = 5000;
+    Zl_e[5] = 5000;
+    Zl_e[6] = 5000;
+    Zl_e[7] = 5000;
+    Zl_e[8] = 5000;
+    Zl_e[9] = 5000;
+    Zl_e[10] = 5000;
+    Zl_e[11] = 5000;
+    Zl_e[12] = 5000;
+    Zl_e[13] = 5000;
+    Zl_e[14] = 5000;
+    Zl_e[15] = 5000;
+    Zl_e[16] = 5000;
+    Zl_e[17] = 5000;
+    Zl_e[18] = 5000;
+    Zl_e[19] = 5000;
+    Zl_e[20] = 6000;
+    Zl_e[21] = 6000;
+    Zu_e[0] = 8000;
+    Zu_e[1] = 8000;
+    Zu_e[2] = 8000;
+    Zu_e[3] = 8000;
+    zl_e[0] = 1500;
+    zl_e[1] = 1500;
+    zl_e[2] = 1500;
+    zl_e[3] = 1500;
+    zl_e[4] = 800;
+    zl_e[5] = 800;
+    zl_e[6] = 800;
+    zl_e[7] = 800;
+    zl_e[8] = 800;
+    zl_e[9] = 800;
+    zl_e[10] = 800;
+    zl_e[11] = 800;
+    zl_e[12] = 800;
+    zl_e[13] = 800;
+    zl_e[14] = 800;
+    zl_e[15] = 800;
+    zl_e[16] = 800;
+    zl_e[17] = 800;
+    zl_e[18] = 800;
+    zl_e[19] = 800;
+    zl_e[20] = 1000;
+    zl_e[21] = 1000;
+    zu_e[0] = 1500;
+    zu_e[1] = 1500;
+    zu_e[2] = 1500;
+    zu_e[3] = 1500;
 
     ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, N, "Zl", Zl_e);
     ocp_nlp_cost_model_set(nlp_config, nlp_dims, nlp_in, N, "Zu", Zu_e);
@@ -653,15 +750,29 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     idxbx0[3] = 3;
     idxbx0[4] = 4;
     idxbx0[5] = 5;
+    idxbx0[6] = 6;
+    idxbx0[7] = 7;
+    idxbx0[8] = 8;
+    idxbx0[9] = 9;
+    idxbx0[10] = 10;
+    idxbx0[11] = 11;
 
     double* lubx0 = calloc(2*NBX0, sizeof(double));
     double* lbx0 = lubx0;
     double* ubx0 = lubx0 + NBX0;
     // change only the non-zero elements:
-    lbx0[2] = 1.5708;
-    ubx0[2] = 1.5708;
-    lbx0[4] = 1.5708;
-    ubx0[4] = 1.5708;
+    lbx0[0] = -3.0634;
+    ubx0[0] = -3.0634;
+    lbx0[1] = 0.0897;
+    ubx0[1] = 0.0897;
+    lbx0[2] = 1.5841;
+    ubx0[2] = 1.5841;
+    lbx0[3] = 0.007;
+    ubx0[3] = 0.007;
+    lbx0[4] = 1.4519;
+    ubx0[4] = 1.4519;
+    lbx0[5] = 4.8405;
+    ubx0[5] = 4.8405;
 
     ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "idxbx", idxbx0);
     ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "lbx", lbx0);
@@ -669,13 +780,19 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     free(idxbx0);
     free(lubx0);
     // idxbxe_0
-    int* idxbxe_0 = malloc(6 * sizeof(int));
+    int* idxbxe_0 = malloc(12 * sizeof(int));
     idxbxe_0[0] = 0;
     idxbxe_0[1] = 1;
     idxbxe_0[2] = 2;
     idxbxe_0[3] = 3;
     idxbxe_0[4] = 4;
     idxbxe_0[5] = 5;
+    idxbxe_0[6] = 6;
+    idxbxe_0[7] = 7;
+    idxbxe_0[8] = 8;
+    idxbxe_0[9] = 9;
+    idxbxe_0[10] = 10;
+    idxbxe_0[11] = 11;
     ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "idxbxe", idxbxe_0);
     free(idxbxe_0);
 
@@ -699,21 +816,24 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     idxbu[3] = 3;
     idxbu[4] = 4;
     idxbu[5] = 5;
+    idxbu[6] = 6;
     double* lubu = calloc(2*NBU, sizeof(double));
     double* lbu = lubu;
     double* ubu = lubu + NBU;
-    lbu[0] = -2.5;
-    ubu[0] = 2.5;
-    lbu[1] = -2.5;
-    ubu[1] = 2.5;
-    lbu[2] = -3;
-    ubu[2] = 3;
-    lbu[3] = -3.5;
-    ubu[3] = 3.5;
-    lbu[4] = -3.5;
-    ubu[4] = 3.5;
-    lbu[5] = -3.5;
-    ubu[5] = 3.5;
+    lbu[0] = -4;
+    ubu[0] = 4;
+    lbu[1] = -4;
+    ubu[1] = 4;
+    lbu[2] = -5;
+    ubu[2] = 5;
+    lbu[3] = -6;
+    ubu[3] = 6;
+    lbu[4] = -6;
+    ubu[4] = 6;
+    lbu[5] = -6;
+    ubu[5] = 6;
+    lbu[6] = 0.1;
+    ubu[6] = 3;
 
     for (int i = 0; i < N; i++)
     {
@@ -739,21 +859,39 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     idxbx[3] = 3;
     idxbx[4] = 4;
     idxbx[5] = 5;
+    idxbx[6] = 6;
+    idxbx[7] = 7;
+    idxbx[8] = 8;
+    idxbx[9] = 9;
+    idxbx[10] = 10;
+    idxbx[11] = 11;
     double* lubx = calloc(2*NBX, sizeof(double));
     double* lbx = lubx;
     double* ubx = lubx + NBX;
-    lbx[0] = -3.14;
-    ubx[0] = 3.14;
-    lbx[1] = -0.2;
-    ubx[1] = 1.5;
-    lbx[2] = 0.25;
-    ubx[2] = 2.55;
-    lbx[3] = -1.2;
-    ubx[3] = 1.2;
-    lbx[4] = 0.25;
-    ubx[4] = 2.5;
-    lbx[5] = -3.14;
-    ubx[5] = 3.14;
+    lbx[0] = -12.56;
+    ubx[0] = 12.56;
+    lbx[1] = -0.35;
+    ubx[1] = 1.75;
+    lbx[2] = 0.15;
+    ubx[2] = 2.65;
+    lbx[3] = -1.5;
+    ubx[3] = 1.5;
+    lbx[4] = 0.15;
+    ubx[4] = 2.65;
+    lbx[5] = -12.56;
+    ubx[5] = 12.56;
+    lbx[6] = -2.6;
+    ubx[6] = 2.6;
+    lbx[7] = -2.6;
+    ubx[7] = 2.6;
+    lbx[8] = -2.9;
+    ubx[8] = 2.9;
+    lbx[9] = -3.4;
+    ubx[9] = 3.4;
+    lbx[10] = -3.4;
+    ubx[10] = 3.4;
+    lbx[11] = -3.4;
+    ubx[11] = 3.4;
 
     for (int i = 1; i < N; i++)
     {
@@ -779,6 +917,22 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     uh[7] = 1000000000;
     uh[8] = 1000000000;
     uh[9] = 1000000000;
+    uh[10] = 1000000000;
+    uh[11] = 1000000000;
+    uh[12] = 1000000000;
+    uh[13] = 1000000000;
+    uh[14] = 1000000000;
+    uh[15] = 1000000000;
+    uh[16] = 1000000000;
+    uh[17] = 1000000000;
+    uh[18] = 1000000000;
+    uh[19] = 1000000000;
+    uh[20] = 1000000000;
+    uh[21] = 1000000000;
+    uh[22] = 1000000000;
+    uh[23] = 1000000000;
+    uh[24] = 1000000000;
+    uh[25] = 1000000000;
 
     for (int i = 1; i < N; i++)
     {
@@ -793,6 +947,30 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
 
 
 
+    // ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "idxsbx", idxsbx);
+    // ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "lsbx", lsbx);
+    // ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, 0, "usbx", usbx);
+
+    // soft bounds on x
+    int* idxsbx = malloc(NSBX * sizeof(int));
+    idxsbx[0] = 1;
+    idxsbx[1] = 2;
+    idxsbx[2] = 3;
+    idxsbx[3] = 4;
+
+    double* lusbx = calloc(2*NSBX, sizeof(double));
+    double* lsbx = lusbx;
+    double* usbx = lusbx + NSBX;
+
+    for (int i = 1; i < N; i++)
+    {
+        ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, i, "idxsbx", idxsbx);
+        ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, i, "lsbx", lsbx);
+        ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, i, "usbx", usbx);
+    }
+    free(idxsbx);
+    free(lusbx);
+
 
     // set up soft bounds for nonlinear constraints
     int* idxsh = malloc(NSH * sizeof(int));
@@ -806,6 +984,22 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     idxsh[7] = 7;
     idxsh[8] = 8;
     idxsh[9] = 9;
+    idxsh[10] = 10;
+    idxsh[11] = 11;
+    idxsh[12] = 12;
+    idxsh[13] = 13;
+    idxsh[14] = 14;
+    idxsh[15] = 15;
+    idxsh[16] = 16;
+    idxsh[17] = 17;
+    idxsh[18] = 18;
+    idxsh[19] = 19;
+    idxsh[20] = 20;
+    idxsh[21] = 21;
+    idxsh[22] = 22;
+    idxsh[23] = 23;
+    idxsh[24] = 24;
+    idxsh[25] = 25;
     double* lush = calloc(2*NSH, sizeof(double));
     double* lsh = lush;
     double* ush = lush + NSH;
@@ -832,21 +1026,39 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     idxbx_e[3] = 3;
     idxbx_e[4] = 4;
     idxbx_e[5] = 5;
+    idxbx_e[6] = 6;
+    idxbx_e[7] = 7;
+    idxbx_e[8] = 8;
+    idxbx_e[9] = 9;
+    idxbx_e[10] = 10;
+    idxbx_e[11] = 11;
     double* lubx_e = calloc(2*NBXN, sizeof(double));
     double* lbx_e = lubx_e;
     double* ubx_e = lubx_e + NBXN;
-    lbx_e[0] = -3.14;
-    ubx_e[0] = 3.14;
-    lbx_e[1] = -0.2;
-    ubx_e[1] = 1.5;
-    lbx_e[2] = 0.25;
-    ubx_e[2] = 2.55;
-    lbx_e[3] = -1.2;
-    ubx_e[3] = 1.2;
-    lbx_e[4] = 0.25;
-    ubx_e[4] = 2.5;
-    lbx_e[5] = -3.14;
-    ubx_e[5] = 3.14;
+    lbx_e[0] = -12.56;
+    ubx_e[0] = 12.56;
+    lbx_e[1] = -0.35;
+    ubx_e[1] = 1.75;
+    lbx_e[2] = 0.15;
+    ubx_e[2] = 2.65;
+    lbx_e[3] = -1.5;
+    ubx_e[3] = 1.5;
+    lbx_e[4] = 0.15;
+    ubx_e[4] = 2.65;
+    lbx_e[5] = -12.56;
+    ubx_e[5] = 12.56;
+    lbx_e[6] = -2.6;
+    ubx_e[6] = 2.6;
+    lbx_e[7] = -2.6;
+    ubx_e[7] = 2.6;
+    lbx_e[8] = -2.9;
+    ubx_e[8] = 2.9;
+    lbx_e[9] = -3.4;
+    ubx_e[9] = 3.4;
+    lbx_e[10] = -3.4;
+    ubx_e[10] = 3.4;
+    lbx_e[11] = -3.4;
+    ubx_e[11] = 3.4;
     ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, N, "idxbx", idxbx_e);
     ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, N, "lbx", lbx_e);
     ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, N, "ubx", ubx_e);
@@ -870,6 +1082,14 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     uh_e[7] = 1000000000;
     uh_e[8] = 1000000000;
     uh_e[9] = 1000000000;
+    uh_e[10] = 1000000000;
+    uh_e[11] = 1000000000;
+    uh_e[12] = 1000000000;
+    uh_e[13] = 1000000000;
+    uh_e[14] = 1000000000;
+    uh_e[15] = 1000000000;
+    uh_e[16] = 1000000000;
+    uh_e[17] = 1000000000;
 
     ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, N, "lh", lh_e);
     ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, N, "uh", uh_e);
@@ -898,6 +1118,14 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
     idxsh_e[7] = 7;
     idxsh_e[8] = 8;
     idxsh_e[9] = 9;
+    idxsh_e[10] = 10;
+    idxsh_e[11] = 11;
+    idxsh_e[12] = 12;
+    idxsh_e[13] = 13;
+    idxsh_e[14] = 14;
+    idxsh_e[15] = 15;
+    idxsh_e[16] = 16;
+    idxsh_e[17] = 17;
     double* lush_e = calloc(2*NSHN, sizeof(double));
     double* lsh_e = lush_e;
     double* ush_e = lush_e + NSHN;
@@ -910,6 +1138,22 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_setup_nlp_in_numerical_valu
 
 
 
+
+    // soft bounds on x
+    int* idxsbx_e = malloc(NSBXN * sizeof(int));
+    idxsbx_e[0] = 1;
+    idxsbx_e[1] = 2;
+    idxsbx_e[2] = 3;
+    idxsbx_e[3] = 4;
+    double* lusbx_e = calloc(2*NSBXN, sizeof(double));
+    double* lsbx_e = lusbx_e;
+    double* usbx_e = lusbx_e + NSBXN;
+
+    ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, N, "idxsbx", idxsbx_e);
+    ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, N, "lsbx", lsbx_e);
+    ocp_nlp_constraints_model_set(nlp_config, nlp_dims, nlp_in, nlp_out, N, "usbx", usbx_e);
+    free(idxsbx_e);
+    free(lusbx_e);
 
 
 }
@@ -1056,7 +1300,7 @@ static void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_set_opts(ocp_m0609_k
     for (int i = 0; i < N; i++)
         ocp_nlp_solver_opts_set_at_stage(nlp_config, nlp_opts, i, "dynamics_exploit_singly_implicit", &tmp_bool);
 
-    double levenberg_marquardt = 0;
+    double levenberg_marquardt = 0.01;
     ocp_nlp_solver_opts_set(nlp_config, nlp_opts, "levenberg_marquardt", &levenberg_marquardt);
 
     /* options QP solver */
@@ -1098,10 +1342,12 @@ static void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_create_set_opts(ocp_m0609_k
     double anderson_activation_threshold = 10;
     ocp_nlp_solver_opts_set(nlp_config, nlp_opts, "anderson_activation_threshold", &anderson_activation_threshold);
 
-    int qp_solver_iter_max = 50;
+    int qp_solver_iter_max = 35;
     ocp_nlp_solver_opts_set(nlp_config, nlp_opts, "qp_iter_max", &qp_solver_iter_max);
 
 
+    int qp_solver_warm_start = 1;
+    ocp_nlp_solver_opts_set(nlp_config, nlp_opts, "qp_warm_start", &qp_solver_warm_start);
 
     int print_level = 0;
     ocp_nlp_solver_opts_set(nlp_config, nlp_opts, "print_level", &print_level);
@@ -1132,8 +1378,12 @@ void ocp_m0609_kinematic_nmpc_41c0c9b9_acados_set_nlp_out(ocp_m0609_kinematic_nm
     double* x0 = xu0;
 
     // initialize with x0
-    x0[2] = 1.5708;
-    x0[4] = 1.5708;
+    x0[0] = -3.0634;
+    x0[1] = 0.0897;
+    x0[2] = 1.5841;
+    x0[3] = 0.007;
+    x0[4] = 1.4519;
+    x0[5] = 4.8405;
 
 
     double* u0 = xu0 + NX;
@@ -1299,7 +1549,7 @@ int ocp_m0609_kinematic_nmpc_41c0c9b9_acados_update_params(ocp_m0609_kinematic_n
 {
     int solver_status = 0;
 
-    int casadi_np = 5;
+    int casadi_np = 21;
     if (casadi_np != np) {
         printf("acados_update_params: trying to set %i parameters for external functions."
             " External function has %i parameters. Exiting.\n", np, casadi_np);

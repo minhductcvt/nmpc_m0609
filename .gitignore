@@ -13,3 +13,17 @@ __pycache__/
 *.tmp
 .DS_Store
 *~
+
+# Raw datasets & legacy/deprecated weights (keep only active m0609_seg_v3.pt)
+datasets/
+models/*.pt
+!models/m0609_seg_v3.pt
+
+# Legacy scripts, deprecated HSV config, and stale 6-tab artifacts
+scripts/*_legacy.py
+scripts/train_yolo_v2_2.py
+config/real_d435_hsv.json
+SOFTWARE_STACK.html
+GUI_USER_GUIDE.md
+docs/images/gui_tab*.png
+docs/images/live_*.jpg
