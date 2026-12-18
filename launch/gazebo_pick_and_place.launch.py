@@ -50,19 +50,18 @@ def _launch_setup(context, *args, **kwargs):
     robot_state_publisher = Node(
         package='robot_state_publisher',
         executable='robot_state_publisher',
-        parameters=[{'robot_description': robot_desc}],
+        parameters=[{'robot_description': robot_desc, 'use_sim_time': True}],
         output='screen'
     )
 
     gz_world_name = 'm0609_dynamic_obstacle_world' if 'dynamic' in world_name else 'm0609_rail_world'
 
-    # 4. ROS-Gazebo Bridge (clock, joint_states, D435 RGB-D topics, World Pose ground truth)
+    # 4. ROS-Gazebo Bridge (clock, D435 RGB-D topics, World Pose ground truth; joint_states come from joint_state_broadcaster)
     bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
         arguments=[
             '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
-            '/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model',
             '/d435/image@sensor_msgs/msg/Image[gz.msgs.Image',
             '/d435/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
             '/d435/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',

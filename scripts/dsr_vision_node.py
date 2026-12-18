@@ -357,8 +357,12 @@ class DsrVisionNode(Node):
 
         self.estimator = Pose3DEstimator()
         self.bridge = CvBridge()
-        self.tf_buffer = tf2_ros.Buffer()
-        self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
+        if self.sim_ground_truth:
+            self.tf_buffer = None
+            self.tf_listener = None
+        else:
+            self.tf_buffer = tf2_ros.Buffer()
+            self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
 
         self.cam_info: Optional[CameraInfo] = None
         self.latest_depth_m: Optional[np.ndarray] = None
@@ -757,7 +761,7 @@ class DsrVisionNode(Node):
             bx, by, bz, pyaw = info["x"], info["y"], info["z"], info["yaw"]
             nom = list(CLASS_META[kind_p].get("nominal", (0.060, 0.060, 0.060)))
             z_top_m = bz + 0.5 * nom[2]
-            in_drop_tray = (-0.62 <= bx <= -0.28) and (0.08 <= by <= 0.52)
+            in_drop_tray = (-0.57 <= bx <= -0.25) and (0.07 <= by <= 0.47)
             in_pz = (-0.85 <= bx <= -0.10) and (-0.62 <= by <= 0.62) and (not in_drop_tray)
             is_stk = z_top_m >= 0.078
             item_d = {
@@ -898,6 +902,12 @@ class DsrVisionNode(Node):
             self.debug_img_pub.publish(out_msg)
 
     def _lookup_cam_to_base(self, optical_frame: str) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+        if self.sim_ground_truth or self.tf_buffer is None:
+            # Matches static D435 camera transform in gazebo_pick_and_place.launch.py
+            return (
+                np.array([[0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]], dtype=np.float64),
+                np.array([-0.45, 0.00, 1.147], dtype=np.float64),
+            )
         try:
             tf = self.tf_buffer.lookup_transform(self.base_frame, optical_frame, rclpy.time.Time())
             t, q = tf.transform.translation, tf.transform.rotation
@@ -1030,7 +1040,7 @@ class DsrVisionNode(Node):
                 if occluded and matched_tr is not None:
                     bw, bd, bh = [float(v) for v in matched_tr["dims"][:3]]
 
-                in_drop_tray = (-0.62 <= bx <= -0.28) and (0.08 <= by <= 0.52)
+                in_drop_tray = (-0.57 <= bx <= -0.25) and (0.07 <= by <= 0.47)
                 in_pick = (-0.85 <= bx <= -0.10) and (-0.62 <= by <= 0.62) and (not in_drop_tray)
                 is_stacked = ((bz + 0.5 * bh - tbl_z) >= 0.078) and (not occluded)
                 is_lying = is_cyl and (max(bw, bd) > 1.32 * max(0.01, min(bw, bd)))

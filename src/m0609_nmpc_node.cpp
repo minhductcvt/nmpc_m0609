@@ -102,14 +102,17 @@ public:
     }
 
     // 2. Subscribers
-    joint_state_sub_ = this->create_subscription<sensor_msgs::msg::JointState>(
-      "/dsr01/joint_states", 10,
-      std::bind(&M0609NmpcNode::jointStateCallback, this, std::placeholders::_1)
-    );
-    joint_state_sub_fallback_ = this->create_subscription<sensor_msgs::msg::JointState>(
-      "/joint_states", 10,
-      std::bind(&M0609NmpcNode::jointStateCallback, this, std::placeholders::_1)
-    );
+    if (real_robot_mode_) {
+      joint_state_sub_ = this->create_subscription<sensor_msgs::msg::JointState>(
+        "/dsr01/joint_states", 10,
+        std::bind(&M0609NmpcNode::jointStateCallback, this, std::placeholders::_1)
+      );
+    } else {
+      joint_state_sub_fallback_ = this->create_subscription<sensor_msgs::msg::JointState>(
+        "/joint_states", 10,
+        std::bind(&M0609NmpcNode::jointStateCallback, this, std::placeholders::_1)
+      );
+    }
 
     // Sub End-Effector target pose (with Workspace Reachability Clamp)
     target_pose_sub_ = this->create_subscription<geometry_msgs::msg::PoseStamped>(
@@ -431,6 +434,10 @@ private:
       }
     }
     if (!has_joint_state_) {
+      if (!real_robot_mode_ && std::abs(current_q_[2]) < 0.05 && std::abs(current_q_[4]) < 0.05) {
+        // Wait until Gazebo controller activates & holds spawned HOME posture instead of locking [0..0]
+        return;
+      }
       // On first joint reading, lock reference EE & joint pose to current physical posture so robot holds still
       double init_ee[3];
       computeForwardKinematics(current_q_, init_ee);
@@ -473,10 +480,10 @@ private:
     const double q_lk = grip_q_[0];
     const double q_rk = grip_q_[1];
 
-    // Single-actuator bilateral rack-and-pinion sync (caps closing overdrive to +0.08 rad)
-    const double q_mean = 0.5 * (q_lk - q_rk);
-    const double theta_step = (theta_cmd > q_mean)
-      ? std::min(theta_cmd, q_mean + 0.08)
+    // Single-actuator bilateral rack-and-pinion sync (tracks lagging finger, +0.06 overdrive)
+    const double q_sync = std::min(std::max(0.0, q_lk), std::max(0.0, -q_rk));
+    const double theta_step = (theta_cmd > q_sync)
+      ? std::min(theta_cmd, q_sync + 0.06)
       : theta_cmd;
     const double lk_cmd = std::clamp(theta_step, -0.05, 0.80);
     const double rk_cmd = std::clamp(-theta_step, -0.80, 0.05);
@@ -812,9 +819,11 @@ private:
     }
 
     // 1. Update initial state x0 = [q, dq] in R^12 (blend with measured dq in Gazebo Sim to avoid phase mismatch)
+    static constexpr double kX0Min[6] = {-12.50, -0.34, 0.16, -1.49, 0.16, -12.50};
+    static constexpr double kX0Max[6] = { 12.50,  1.74, 2.64,  1.49, 2.64,  12.50};
     double x0[12];
     for (int i = 0; i < 6; ++i) {
-      x0[i] = current_q_[i];
+      x0[i] = std::clamp(current_q_[i], kX0Min[i], kX0Max[i]);
       double dq_est = real_robot_mode_ ? cmd_dq_[i] : (0.5 * cmd_dq_[i] + 0.5 * current_dq_[i]);
       x0[6 + i] = std::clamp(dq_est, -2.1, 2.1);
     }
@@ -958,10 +967,11 @@ private:
       double best_cand[3] = {ref_ee_pos_[0], ref_ee_pos_[1], ref_ee_pos_[2]};
 
       for (const auto& ob : active_obs) {
-        double r_enter = ob.radius + kSphereRadii[7] + pay_r + (ob.is_hand ? 0.022 : 0.016);
-        double z_enter = ob.z_top + 0.025 + pay_z;
+        double z_dome_clear = ob.z_top + ob.radius + kSphereRadii[7] + pay_z + (ob.is_hand ? 0.032 : 0.026);
+        double r_enter = ob.radius + kSphereRadii[7] + pay_r + (ob.is_hand ? 0.028 : 0.022);
+        double z_enter = z_dome_clear;
         double r_exit = r_enter + 0.055;
-        double z_exit = z_enter + 0.045;
+        double z_exit = z_enter + 0.040;
 
         double dx_ro = ref_ee_pos_[0] - ob.x;
         double dy_ro = ref_ee_pos_[1] - ob.y;
@@ -1009,8 +1019,8 @@ private:
             double cand_xy[3] = {ob.x + ux * r_hold, ob.y + uy * r_hold, ref_ee_pos_[2]};
             double xy_cost = std::max(0.0, r_hold - d_xy_ref);
 
-            double z_hold = std::max(ob.z_top + 0.045 + pay_z,
-                                     ref_ee_pos_[2] + std::max(0.0, 0.020 - h_we_min));
+            double z_hold = std::max(z_dome_clear + 0.018,
+                                     ref_ee_pos_[2] + std::max(0.0, 0.025 - h_we_min));
             double z_cost = std::max(0.0, z_hold - ref_ee_pos_[2]);
 
             if (z_hold <= 0.42 && z_cost < 0.85 * xy_cost && z_cost > 1e-3 && (ref_ee_pos_[2] >= ob.z_top - 0.02)) {
@@ -1146,20 +1156,23 @@ private:
       active_ref[0] += push_x;
       active_ref[1] += push_y;
     }
-    if (!standoff_active_ && !disable_avoidance_ && !in_precision_pick && seg_len > 0.10) {
+    if (!standoff_active_ && !disable_avoidance_ && !in_precision_pick && seg_len > 0.06) {
       for (const auto& ob : active_obs) {
-        if ((cur_ee_now[2] < ob.z_top + 0.04 + pay_z) && (ref_ee_pos_[2] < ob.z_top + 0.04 + pay_z)) {
+        double z_arc = std::min(0.45, ob.z_top + ob.radius + kSphereRadii[7] + pay_z + (ob.is_hand ? 0.045 : 0.038));
+        if (ref_ee_pos_[2] < z_arc) {
+          double r_arc = ob.radius + kSphereRadii[7] + pay_r + (ob.is_hand ? 0.045 : 0.040);
+          double d_cur_ob = std::hypot(cur_ee_now[0] - ob.x, cur_ee_now[1] - ob.y);
           double t_proj = std::clamp(
             ((ob.x - cur_ee_now[0]) * dx + (ob.y - cur_ee_now[1]) * dy) / (seg_len * seg_len),
             0.0, 1.0
           );
-          if (t_proj > 0.05 && t_proj < 0.92) {
-            double qx = cur_ee_now[0] + t_proj * dx;
-            double qy = cur_ee_now[1] + t_proj * dy;
-            double d_seg = std::hypot(qx - ob.x, qy - ob.y);
-            if (d_seg < ob.radius + 0.050 + pay_r) {
-              min_safe_z = std::max(min_safe_z, std::min(0.45, ob.z_top + 0.045 + pay_z));
-            }
+          double qx = cur_ee_now[0] + t_proj * dx;
+          double qy = cur_ee_now[1] + t_proj * dy;
+          double d_seg = std::hypot(qx - ob.x, qy - ob.y);
+          bool crosses_ahead = (t_proj > 0.02 && t_proj < 0.95 && d_seg < r_arc);
+          bool still_above_ob = (d_cur_ob < r_arc);
+          if (crosses_ahead || still_above_ob) {
+            min_safe_z = std::max(min_safe_z, z_arc);
           }
         }
       }
@@ -1239,7 +1252,22 @@ private:
     auto wrap_near = [](double angle, double ref) {
       return angle + 2.0 * M_PI * std::round((ref - angle) / (2.0 * M_PI));
     };
-    double j6_nom = wrap_near(desired_j6_, current_q_[5]);
+    auto wrap_near_in_limits = [](double angle, double ref, double lim_rad) {
+      double best = std::clamp(angle, -lim_rad, lim_rad);
+      double best_err = 1e9;
+      for (int k = -3; k <= 3; ++k) {
+        double cand = angle + k * 2.0 * M_PI;
+        if (cand >= -lim_rad && cand <= lim_rad) {
+          double err = std::abs(cand - ref);
+          if (err < best_err) {
+            best_err = err;
+            best = cand;
+          }
+        }
+      }
+      return best;
+    };
+    double j6_nom = wrap_near_in_limits(desired_j6_, current_q_[5], 5.80);
     double seg_vec[3] = {
       active_ref[0] - smoothed_ref_[0],
       active_ref[1] - smoothed_ref_[1],

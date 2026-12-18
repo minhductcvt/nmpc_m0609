@@ -95,7 +95,7 @@
     <!-- 3x2 SORTING TRAY ON LEFT HALF OF WHITE BENCH (6 slots matching GUI WORKPIECE_META) -->
     <model name="sorting_tray_2x2">
       <static>true</static>
-      <pose>-0.45 0.30 0.7505 0 0 0</pose>
+      <pose>-0.41 0.27 0.7505 0 0 0</pose>
       <link name="grid_link">
         <visual name="outer_top"><pose>0.140 0 0 0 0 0</pose><geometry><box><size>0.006 0.366 0.0015</size></box></geometry><material><ambient>0.75 0.78 0.82 1</ambient><diffuse>0.85 0.88 0.92 1</diffuse></material></visual>
         <visual name="outer_bot"><pose>-0.140 0 0 0 0 0</pose><geometry><box><size>0.006 0.366 0.0015</size></box></geometry><material><ambient>0.75 0.78 0.82 1</ambient><diffuse>0.85 0.88 0.92 1</diffuse></material></visual>
@@ -178,9 +178,9 @@
       </link>
     </model>
 
-    <!-- WORKPIECE 1: ORANGE CUBE (6x6x6cm, inside O GAP VAT: X=-0.595..-0.305, Y=-0.625..-0.425) -->
+    <!-- WORKPIECE 1: ORANGE CUBE (6x6x6cm, centered inside M0609 reach r=0.482m) -->
     <model name="target_orange_cube">
-      <pose>-0.40 -0.50 0.781 0 0 3.14159265</pose>
+      <pose>-0.36 -0.32 0.781 0 0 3.14159265</pose>
       <link name="box_link">
         <inertial><mass>0.12</mass><inertia><ixx>0.000072</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.000072</iyy><iyz>0</iyz><izz>0.000072</izz></inertia></inertial>
         <collision name="collision">
@@ -194,9 +194,9 @@
       </link>
     </model>
 
-    <!-- WORKPIECE 2: GREEN CYLINDER (D6x6cm, inside O GAP VAT: X=-0.595..-0.305, Y=-0.625..-0.425) -->
+    <!-- WORKPIECE 2: GREEN CYLINDER (D6x6cm, centered inside M0609 reach r=0.588m) -->
     <model name="target_green_cyl">
-      <pose>-0.52 -0.54 0.781 0 0 3.14159265</pose>
+      <pose>-0.48 -0.34 0.781 0 0 3.14159265</pose>
       <link name="cyl_link">
         <inertial><mass>0.12</mass><inertia><ixx>0.000063</ixx><ixy>0</ixy><ixz>0</ixz><iyy>0.000063</iyy><iyz>0</iyz><izz>0.000054</izz></inertia></inertial>
         <collision name="collision">

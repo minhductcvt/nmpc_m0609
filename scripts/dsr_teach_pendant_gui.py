@@ -65,12 +65,12 @@ HOME_TCP = [-0.406, -0.040, 0.175, 4.8405]
 WORKPIECE_ORDER = ("orange_cube", "green_box", "black_box", "orange_cyl", "green_cyl", "black_cyl")
 
 WORKPIECE_META: Dict[str, dict] = {
-    "orange_cube": {"name": "Vuông Cam", "short": "V.Cam", "hex": "#F97316", "is_cyl": False, "slot": (-0.38, 0.18), "row": 0, "col": 0},
-    "green_box":   {"name": "Hộp Xanh",  "short": "H.Xanh", "hex": "#10B981", "is_cyl": False, "slot": (-0.38, 0.30), "row": 0, "col": 1},
-    "black_box":   {"name": "Hộp Đen",   "short": "H.Đen",  "hex": "#94A3B8", "is_cyl": False, "slot": (-0.38, 0.42), "row": 0, "col": 2},
-    "orange_cyl":  {"name": "Trụ Cam",   "short": "T.Cam",  "hex": "#FB923C", "is_cyl": True,  "slot": (-0.52, 0.18), "row": 1, "col": 0},
-    "green_cyl":   {"name": "Trụ Xanh",  "short": "T.Xanh", "hex": "#34D399", "is_cyl": True,  "slot": (-0.52, 0.30), "row": 1, "col": 1},
-    "black_cyl":   {"name": "Trụ Đen",   "short": "T.Đen",  "hex": "#CBD5E1", "is_cyl": True,  "slot": (-0.52, 0.42), "row": 1, "col": 2},
+    "orange_cube": {"name": "Vuông Cam", "short": "V.Cam", "hex": "#F97316", "is_cyl": False, "slot": (-0.34, 0.15), "row": 0, "col": 0},
+    "green_box":   {"name": "Hộp Xanh",  "short": "H.Xanh", "hex": "#10B981", "is_cyl": False, "slot": (-0.34, 0.27), "row": 0, "col": 1},
+    "black_box":   {"name": "Hộp Đen",   "short": "H.Đen",  "hex": "#94A3B8", "is_cyl": False, "slot": (-0.34, 0.39), "row": 0, "col": 2},
+    "orange_cyl":  {"name": "Trụ Cam",   "short": "T.Cam",  "hex": "#FB923C", "is_cyl": True,  "slot": (-0.48, 0.15), "row": 1, "col": 0},
+    "green_cyl":   {"name": "Trụ Xanh",  "short": "T.Xanh", "hex": "#34D399", "is_cyl": True,  "slot": (-0.48, 0.27), "row": 1, "col": 1},
+    "black_cyl":   {"name": "Trụ Đen",   "short": "T.Đen",  "hex": "#CBD5E1", "is_cyl": True,  "slot": (-0.48, 0.39), "row": 1, "col": 2},
 }
 
 FSM_STAGES = ["IDLE", "SCAN", "PRE_GRASP", "APPROACH", "GRASP_VERIFY", "LIFT_TRANSIT", "SOFT_PLACE_RETRACT"]
@@ -140,6 +140,7 @@ class RosBridgeWorker(QtCore.QObject):
         self._grip_lt_rad = 0.0
         self._grip_rt_rad = 0.0
         self._modbus_activated = False
+        self.sim_mode = True
 
         if not HAVE_ROS2:
             return
@@ -163,7 +164,10 @@ class RosBridgeWorker(QtCore.QObject):
         self.move_stop_cli = self.node.create_client(MoveStop, "/dsr01/motion/move_stop") if HAVE_DSR_CTRL else None
         self.modbus_cli = self.node.create_client(SetModbusOutput, "/dsr01/modbus/set_modbus_output") if HAVE_DSR_CTRL else None
 
-        self.node.create_subscription(JointState, "/dsr01/joint_states", self._on_joints, 10)
+        self.node.create_subscription(
+            JointState, "/dsr01/joint_states",
+            lambda msg: None if self.sim_mode else self._on_joints(msg), 10
+        )
         self.node.create_subscription(JointState, "/joint_states", self._on_joints, 10)
         self.node.create_subscription(PoseStamped, "/nmpc/current_ee_pose", self._on_ee, 10)
         self.node.create_subscription(Float64MultiArray, "/nmpc/safety_monitor", self._on_mon, 10)
@@ -174,10 +178,14 @@ class RosBridgeWorker(QtCore.QObject):
 
     def spin_once(self):
         if self.node is not None and HAVE_ROS2:
-            try:
-                rclpy.spin_once(self.node, timeout_sec=0.0)
-            except Exception:
-                pass
+            t_end = time.monotonic() + 0.004
+            for _ in range(40):
+                try:
+                    rclpy.spin_once(self.node, timeout_sec=0.0)
+                except Exception:
+                    break
+                if time.monotonic() >= t_end:
+                    break
 
     def shutdown(self):
         if self.node is not None and HAVE_ROS2:
@@ -361,13 +369,20 @@ class RosBridgeWorker(QtCore.QObject):
 
 
 class LightweightRadar2D(QtWidgets.QWidget):
-    """Top-down 15 Hz safety radar widget (repaints only when visible)."""
+    """Top-down 15 Hz safety radar widget (click/drag to command TCP XY target)."""
+
+    target_clicked = QtCore.pyqtSignal(float, float)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumSize(360, 360)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.CrossCursor)
         self.chain: List[Tuple[float, float, float]] = compute_m0609_fk(HOME_Q)
         self.target_xy: Optional[Tuple[float, float]] = None
+        self.hover_xy: Optional[Tuple[float, float]] = None
+        self._dragging = False
+        self._last_drag_emit = 0.0
         self.workpieces: List[dict] = []
         self.obstacles: List[dict] = []
         self.slot_counts: Dict[str, int] = {k: 0 for k in WORKPIECE_ORDER}
@@ -386,6 +401,53 @@ class LightweightRadar2D(QtWidgets.QWidget):
         u = (0.70 - y_m) / 1.40 * (w - 32) + 16
         v = (x_m + 0.90) / 1.05 * (h - 32) + 16
         return QPointF(u, v)
+
+    def _from_px(self, u: float, v: float, w: int, h: int) -> Tuple[float, float]:
+        y_m = 0.70 - (u - 16.0) / max(1.0, w - 32.0) * 1.40
+        x_m = (v - 16.0) / max(1.0, h - 32.0) * 1.05 - 0.90
+        return x_m, y_m
+
+    @staticmethod
+    def _clamp_world_xy(x_m: float, y_m: float) -> Tuple[float, float]:
+        x_m = max(-0.74, min(-0.24, x_m))
+        y_m = max(-0.58, min(0.58, y_m))
+        r = math.hypot(x_m, y_m)
+        if r > 0.68:
+            x_m *= 0.68 / r
+            y_m *= 0.68 / r
+        return x_m, y_m
+
+    def _update_pointer_target(self, pos, emit_target: bool, force_emit: bool = False):
+        x_raw, y_raw = self._from_px(float(pos.x()), float(pos.y()), self.width(), self.height())
+        tx, ty = self._clamp_world_xy(x_raw, y_raw)
+        self.hover_xy = (tx, ty)
+        if emit_target:
+            now = time.monotonic()
+            if force_emit or (now - self._last_drag_emit) >= 0.05:
+                self._last_drag_emit = now
+                self.target_clicked.emit(tx, ty)
+        self.update()
+
+    def mousePressEvent(self, ev):
+        if ev.button() == Qt.LeftButton:
+            self._dragging = True
+            self._update_pointer_target(ev.pos(), emit_target=True, force_emit=True)
+        super().mousePressEvent(ev)
+
+    def mouseMoveEvent(self, ev):
+        self._update_pointer_target(ev.pos(), emit_target=self._dragging, force_emit=False)
+        super().mouseMoveEvent(ev)
+
+    def mouseReleaseEvent(self, ev):
+        if ev.button() == Qt.LeftButton:
+            self._dragging = False
+        super().mouseReleaseEvent(ev)
+
+    def leaveEvent(self, ev):
+        self.hover_xy = None
+        self._dragging = False
+        self.update()
+        super().leaveEvent(ev)
 
     def paintEvent(self, _ev):
         p = QPainter(self)
@@ -408,6 +470,14 @@ class LightweightRadar2D(QtWidgets.QWidget):
         p.setPen(QPen(QColor("#334155"), 2))
         p.setBrush(QBrush(QColor(30, 41, 59, 90)))
         p.drawRect(QRectF(tl, br))
+
+        # Reachable radius boundary (r = 0.68 m centered at base)
+        base_pt = self._to_px(0.0, 0.0, w, h)
+        rx_reach = 0.68 / 1.40 * max(1, w - 32)
+        ry_reach = 0.68 / 1.05 * max(1, h - 32)
+        p.setPen(QPen(QColor(56, 189, 248, 70), 1, Qt.DashLine))
+        p.setBrush(Qt.NoBrush)
+        p.drawEllipse(base_pt, rx_reach, ry_reach)
 
         # Pick zone outline
         pl = self._to_px(-0.78, -0.20, w, h)
@@ -470,6 +540,19 @@ class LightweightRadar2D(QtWidgets.QWidget):
             p.setPen(QPen(QColor("#22D3EE"), 1.5, Qt.DashLine))
             p.drawLine(tcp_pt, tgt_pt)
             p.drawEllipse(tgt_pt, 5, 5)
+
+        # Hover crosshair & world XY readout
+        if self.hover_xy is not None:
+            hx, hy = self.hover_xy
+            hpt = self._to_px(hx, hy, w, h)
+            p.setPen(QPen(QColor("#64748B"), 1, Qt.SolidLine))
+            p.drawLine(QPointF(hpt.x() - 8, hpt.y()), QPointF(hpt.x() + 8, hpt.y()))
+            p.drawLine(QPointF(hpt.x(), hpt.y() - 8), QPointF(hpt.x(), hpt.y() + 8))
+            p.setPen(QColor("#94A3B8"))
+            p.setFont(QFont("Monospace", 8))
+            tx_lbl = min(float(w - 110), hpt.x() + 10)
+            ty_lbl = max(16.0, hpt.y() - 8)
+            p.drawText(QPointF(tx_lbl, ty_lbl), f"[{hx:+.2f}, {hy:+.2f}]")
 
         # Robot links & TCP
         pts_px = [self._to_px(c[0], c[1], w, h) for c in self.chain]
@@ -752,7 +835,9 @@ class PickPlaceController:
             pre_z = max(pick_z + 0.09, obs_z + 0.075)
             self.ros.publish_target(bx, by, pre_z, yaw=j6_pick)
             d_xy = math.hypot(tcp[0] - bx, tcp[1] - by)
-            if d_xy < 0.020 and abs(tcp[2] - pre_z) < 0.025 and elapsed >= 0.35:
+            j6_err = abs(((cur_q[5] - j6_pick + math.pi) % (2.0 * math.pi)) - math.pi)
+            j6_ok = (j6_err < 0.22) or (elapsed >= 2.5)
+            if d_xy < 0.020 and abs(tcp[2] - pre_z) < 0.025 and j6_ok and elapsed >= 0.35:
                 self.ros.publish_pick_phase(1, (bx, by, pick_z))
                 self.ros.publish_target(bx, by, pick_z, yaw=j6_pick)
                 self._enter(
@@ -929,11 +1014,14 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
             self.ros, self._append_log, self._update_fsm_ui, self._update_grid_ui
         )
 
+        self.wp_select_mode = "auto"
+        self.radar_target_xy: Optional[Tuple[float, float]] = None
         self._apply_dark_theme()
         self._build_ui()
         self._connect_ros()
 
         self.jog_dir = [0.0, 0.0, 0.0, 0.0]
+        self.jog_anchor = list(self.tcp_pos)
         self.jog_timer = QTimer(self)
         self.jog_timer.timeout.connect(self._tick_jog)
 
@@ -1124,16 +1212,16 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
         det_hdr = QtWidgets.QHBoxLayout()
         self.lbl_obs_summary = QtWidgets.QLabel("Vật cản: 0 | Tay người: 0")
         self.lbl_obs_summary.setStyleSheet("color: #FBBF24; font-weight: bold;")
-        self.lbl_selected_wp = QtWidgets.QLabel("Đã chọn: Tự động (ưu tiên)")
+        self.lbl_selected_wp = QtWidgets.QLabel("Tự động (ưu tiên)")
         self.lbl_selected_wp.setStyleSheet("color: #38BDF8; font-weight: bold;")
-        btn_clr_sel = QtWidgets.QPushButton("✕ Bỏ chọn")
-        btn_clr_sel.setFixedHeight(24)
-        btn_clr_sel.setStyleSheet("background: #1E293B; color: #CBD5E1; border: 1px solid #475569; padding: 2px 8px; font-size: 11px;")
-        btn_clr_sel.clicked.connect(self._clear_selected_wp)
+        self.btn_wp_mode = QtWidgets.QPushButton("🤖 Tự động ưu tiên")
+        self.btn_wp_mode.setFixedHeight(24)
+        self.btn_wp_mode.setStyleSheet("background: #1E293B; color: #CBD5E1; border: 1px solid #475569; padding: 2px 8px; font-size: 11px;")
+        self.btn_wp_mode.clicked.connect(self._toggle_wp_select_mode)
         det_hdr.addWidget(self.lbl_obs_summary)
         det_hdr.addStretch()
         det_hdr.addWidget(self.lbl_selected_wp)
-        det_hdr.addWidget(btn_clr_sel)
+        det_hdr.addWidget(self.btn_wp_mode)
         dl.addLayout(det_hdr)
         self.lst_parts = QtWidgets.QListWidget()
         self.lst_parts.setFixedHeight(120)
@@ -1143,6 +1231,7 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
             "QListWidget::item { padding: 4px 6px; border-radius: 4px; }"
             "QListWidget::item:selected { background: #1D4ED8; color: #FFFFFF; font-weight: bold; }"
         )
+        self.lst_parts.itemPressed.connect(self._on_part_clicked)
         self.lst_parts.itemClicked.connect(self._on_part_clicked)
         dl.addWidget(self.lst_parts)
         right.addWidget(det_grp)
@@ -1259,10 +1348,25 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
         lay = QtWidgets.QHBoxLayout(w)
         lay.setSpacing(12)
 
-        radar_grp = QtWidgets.QGroupBox("Radar An Toàn 2D (Top-Down + Vùng ISO/TS 15066)")
+        radar_grp = QtWidgets.QGroupBox("Radar An Toàn 2D (Click / Kéo để di chuyển Robot • ISO/TS 15066)")
         rl = QtWidgets.QVBoxLayout(radar_grp)
         self.radar = LightweightRadar2D()
+        self.radar.target_clicked.connect(self._on_radar_target_clicked)
         rl.addWidget(self.radar, 1)
+        rctrl = QtWidgets.QHBoxLayout()
+        self.lbl_radar_target = QtWidgets.QLabel("Click / kéo trên Radar để chọn đích di chuyển")
+        self.lbl_radar_target.setStyleSheet("color: #94A3B8; font-family: monospace; font-size: 11px;")
+        rctrl.addWidget(self.lbl_radar_target, 1)
+        rctrl.addWidget(QtWidgets.QLabel("Độ cao đích Z (m):"))
+        self.spn_radar_z = QtWidgets.QDoubleSpinBox()
+        self.spn_radar_z.setRange(0.02, 0.45)
+        self.spn_radar_z.setSingleStep(0.02)
+        self.spn_radar_z.setDecimals(2)
+        self.spn_radar_z.setValue(0.10)
+        self.spn_radar_z.setFixedWidth(74)
+        self.spn_radar_z.valueChanged.connect(self._on_radar_z_changed)
+        rctrl.addWidget(self.spn_radar_z)
+        rl.addLayout(rctrl)
         lay.addWidget(radar_grp, 6)
 
         mon_grp = QtWidgets.QGroupBox("Giám Sát Bộ Điều Khiển CBF-NMPC 100 Hz")
@@ -1409,6 +1513,7 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
     def _set_mode(self, mode: str):
         self.system_mode = mode if mode in ("sim", "real") else "sim"
         is_sim = (self.system_mode == "sim")
+        self.ros.sim_mode = is_sim
         self.btn_mode_sim.setChecked(is_sim)
         self.btn_mode_real.setChecked(not is_sim)
         self.btn_mode_sim.setStyleSheet("background: #0284C7; color: white;" if is_sim else "")
@@ -1432,6 +1537,7 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
         if self.estop_latched:
             QtWidgets.QMessageBox.warning(self, "Đang khóa E-STOP", "Hãy bấm 🔓 Reset STOP trước khi về HOME.")
             return
+        self.radar_target_xy = None
         self.fsm.abort("Đang di chuyển về HOME an toàn...")
         self.ros.publish_joints(HOME_Q)
         self.desired_j6 = HOME_Q[5]
@@ -1439,6 +1545,8 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
 
     def _trigger_estop(self):
         self.estop_latched = True
+        self.radar_target_xy = None
+        self._stop_jog()
         self.fsm.abort("🛑 E-STOP ĐANG KÍCH HOẠT!", call_hw_stop=True)
         self.ros.publish_estop(True)
         self._append_log("🛑 E-STOP kích hoạt!")
@@ -1473,48 +1581,85 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
         visible_ids = {int(it.get("id", -1)) for it in self.vision_items}
         if self.selected_wp_id is not None and int(self.selected_wp_id) not in visible_ids:
             self.selected_wp_id = None
-            self.lbl_selected_wp.setText("Đã chọn: Tự động (ưu tiên)")
-            self.lbl_selected_wp.setStyleSheet("color: #38BDF8; font-weight: bold;")
 
         self.lst_parts.blockSignals(True)
-        self.lst_parts.clear()
+        old_ids = [int(self.lst_parts.item(i).data(Qt.UserRole)) for i in range(self.lst_parts.count())]
+        new_ids = [int(it.get("id", -1)) for it in self.vision_items]
+        rebuild = (old_ids != new_ids)
+        if rebuild:
+            self.lst_parts.clear()
+
         current_item = None
-        for it in self.vision_items:
+        for idx, it in enumerate(self.vision_items):
             wid = int(it.get("id", -1))
             kind = it.get("kind", "")
             meta = WORKPIECE_META.get(kind, {"name": kind, "hex": "#E2E8F0"})
             px, py, pz = it["pose"][:3]
             zone = "Trong ô" if it.get("in_zone", False) else "Ngoài ô"
-            is_sel = (self.selected_wp_id is not None and wid == int(self.selected_wp_id))
+            is_sel = (self.wp_select_mode == "manual" and self.selected_wp_id is not None and wid == int(self.selected_wp_id))
             prefix = "★ " if is_sel else ""
-            li = QtWidgets.QListWidgetItem(f"{prefix}#{wid} {meta['name']} [{px:.2f}, {py:.2f}, {pz:.2f}] • {zone}")
-            li.setData(Qt.UserRole, wid)
+            text = f"{prefix}#{wid} {meta['name']} [{px:.2f}, {py:.2f}, {pz:.2f}] • {zone}"
+            if rebuild:
+                li = QtWidgets.QListWidgetItem(text)
+                li.setData(Qt.UserRole, wid)
+                self.lst_parts.addItem(li)
+            else:
+                li = self.lst_parts.item(idx)
+                if li.text() != text:
+                    li.setText(text)
             li.setForeground(QColor(meta["hex"]))
-            self.lst_parts.addItem(li)
             if is_sel:
                 current_item = li
-                self.lbl_selected_wp.setText(f"★ Đã chọn: #{wid} {meta['name']}")
-                self.lbl_selected_wp.setStyleSheet(f"color: {meta['hex']}; font-weight: bold;")
         if current_item is not None:
             self.lst_parts.setCurrentItem(current_item)
+        else:
+            self.lst_parts.clearSelection()
         self.lst_parts.blockSignals(False)
+        self._refresh_wp_selection_ui()
+
+    def _refresh_wp_selection_ui(self):
+        if self.wp_select_mode == "manual":
+            self.btn_wp_mode.setText("👆 Chọn thủ công")
+            self.btn_wp_mode.setStyleSheet("background: #1D4ED8; color: #FFFFFF; border: 1px solid #60A5FA; padding: 2px 8px; font-size: 11px;")
+            sel_item = None
+            if self.selected_wp_id is not None:
+                for it in self.vision_items:
+                    if int(it.get("id", -1)) == int(self.selected_wp_id):
+                        sel_item = it
+                        break
+            if sel_item is not None:
+                kind = sel_item.get("kind", "")
+                meta = WORKPIECE_META.get(kind, {"name": kind, "hex": "#38BDF8"})
+                self.lbl_selected_wp.setText(f"★ Đã chọn: #{int(self.selected_wp_id)} {meta['name']}")
+                self.lbl_selected_wp.setStyleSheet(f"color: {meta['hex']}; font-weight: bold;")
+            else:
+                self.lbl_selected_wp.setText("Chưa chọn (bấm phôi dưới)")
+                self.lbl_selected_wp.setStyleSheet("color: #FBBF24; font-weight: bold;")
+        else:
+            self.btn_wp_mode.setText("🤖 Tự động ưu tiên")
+            self.btn_wp_mode.setStyleSheet("background: #1E293B; color: #CBD5E1; border: 1px solid #475569; padding: 2px 8px; font-size: 11px;")
+            self.lbl_selected_wp.setText("Tự động (ưu tiên)")
+            self.lbl_selected_wp.setStyleSheet("color: #38BDF8; font-weight: bold;")
+
+    def _set_wp_select_mode(self, mode: str):
+        self.wp_select_mode = "manual" if mode == "manual" else "auto"
+        if self.wp_select_mode == "auto":
+            self.selected_wp_id = None
+            self.lst_parts.blockSignals(True)
+            self.lst_parts.clearSelection()
+            self.lst_parts.blockSignals(False)
+        self._refresh_wp_selection_ui()
+
+    def _toggle_wp_select_mode(self):
+        self._set_wp_select_mode("auto" if self.wp_select_mode == "manual" else "manual")
 
     def _on_part_clicked(self, item: QtWidgets.QListWidgetItem):
         wid = int(item.data(Qt.UserRole))
         self.selected_wp_id = wid
-        for it in self.vision_items:
-            if int(it.get("id", -1)) == wid:
-                kind = it.get("kind", "")
-                meta = WORKPIECE_META.get(kind, {"name": kind, "hex": "#38BDF8"})
-                self.lbl_selected_wp.setText(f"★ Đã chọn: #{wid} {meta['name']}")
-                self.lbl_selected_wp.setStyleSheet(f"color: {meta['hex']}; font-weight: bold;")
-                break
+        self._set_wp_select_mode("manual")
 
     def _clear_selected_wp(self):
-        self.selected_wp_id = None
-        self.lst_parts.clearSelection()
-        self.lbl_selected_wp.setText("Đã chọn: Tự động (ưu tiên)")
-        self.lbl_selected_wp.setStyleSheet("color: #38BDF8; font-weight: bold;")
+        self._set_wp_select_mode("auto")
 
     def _on_pick_mode_toggled(self, mode: str):
         is_auto = (mode == "auto")
@@ -1586,25 +1731,86 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
         self.lbl_place_status.setText(f"Đã chốt [{tx:.2f}, {ty:.2f}, {tz:.2f}]")
         self.lbl_place_status.setStyleSheet("color: #34D399;")
 
+    def _jog_kinematics(self):
+        """Return (v_cart_max, a_cart_dec, w_j6) aligned with m0609_nmpc_node."""
+        speed_scale = max(0.01, min(1.0, self.sld_speed.value() / 100.0))
+        is_real = (self.system_mode == "real")
+        v_cart_max = max(0.03, 0.22 * speed_scale) if is_real else max(0.06, 0.35 * speed_scale)
+        a_cart_dec = 0.55 if is_real else 1.40
+        w_j6 = max(0.08, 0.65 * speed_scale) if is_real else max(0.20, 1.80 * speed_scale)
+        return v_cart_max, a_cart_dec, w_j6
+
+    def _jog_xyz_target(self, direction, offset: float):
+        """Compute clamped XYZ target using offset along jogged axes and anchor on others."""
+        tx = self.tcp_pos[0] + direction[0] * offset if direction[0] != 0 else self.jog_anchor[0]
+        ty = self.tcp_pos[1] + direction[1] * offset if direction[1] != 0 else self.jog_anchor[1]
+        tz = self.tcp_pos[2] + direction[2] * offset if direction[2] != 0 else self.jog_anchor[2]
+        return (
+            max(-0.78, min(-0.24, tx)),
+            max(-0.62, min(0.62, ty)),
+            max(-0.02, min(0.55, tz)),
+        )
+
     def _start_jog(self, vec):
         if self.estop_latched or self.fsm.active:
             return
+        self.radar_target_xy = None
         self.jog_dir = list(vec)
+        self.jog_anchor = list(self.tcp_pos)
+        self.desired_j6 = float(self.cur_q[5])
+        self._tick_jog()
         if not self.jog_timer.isActive():
-            self.jog_timer.start(50)
+            self.jog_timer.start(25)
 
     def _stop_jog(self):
+        prev_dir = list(self.jog_dir)
         self.jog_dir = [0.0, 0.0, 0.0, 0.0]
         self.jog_timer.stop()
+        if self.estop_latched or self.fsm.active or not any(prev_dir):
+            return
+        if any(prev_dir[:3]):
+            v_cart_max, a_cart_dec, _ = self._jog_kinematics()
+            d_brake = (v_cart_max * v_cart_max) / (2.0 * a_cart_dec)
+            stop_margin = max(0.002, min(0.010, 0.35 * d_brake))
+            tx, ty, tz = self._jog_xyz_target(prev_dir, stop_margin)
+            self.ros.publish_target(tx, ty, tz, yaw=self.desired_j6)
+        elif prev_dir[3] != 0:
+            self.desired_j6 = float(self.cur_q[5])
+            self.ros.publish_target(self.jog_anchor[0], self.jog_anchor[1], self.jog_anchor[2], yaw=self.desired_j6)
 
     def _tick_jog(self):
-        step = 0.008 * max(0.2, self.sld_speed.value() / 100.0)
-        tx = max(-0.78, min(-0.18, self.tcp_pos[0] + self.jog_dir[0] * step))
-        ty = max(-0.62, min(0.62, self.tcp_pos[1] + self.jog_dir[1] * step))
-        tz = max(-0.02, min(0.55, self.tcp_pos[2] + self.jog_dir[2] * step))
-        self.desired_j6 += self.jog_dir[3] * 0.06
-        self.tcp_pos = [tx, ty, tz]
+        if self.estop_latched or self.fsm.active:
+            self._stop_jog()
+            return
+        v_cart_max, a_cart_dec, w_j6 = self._jog_kinematics()
+        if any(self.jog_dir[:3]):
+            d_brake = (v_cart_max * v_cart_max) / (2.0 * a_cart_dec)
+            lead = d_brake + max(0.015, v_cart_max * 0.08)
+            tx, ty, tz = self._jog_xyz_target(self.jog_dir, lead)
+            self.ros.publish_target(tx, ty, tz, yaw=self.desired_j6)
+        elif self.jog_dir[3] != 0:
+            self.desired_j6 = max(-5.75, min(5.75, self.desired_j6 + self.jog_dir[3] * w_j6 * 0.025))
+            self.ros.publish_target(self.jog_anchor[0], self.jog_anchor[1], self.jog_anchor[2], yaw=self.desired_j6)
+
+    def _on_radar_target_clicked(self, tx: float, ty: float):
+        if self.estop_latched:
+            self.lbl_radar_target.setText("🛑 Đang khóa E-STOP — bấm Reset STOP trước.")
+            return
+        if self.fsm.active:
+            self.lbl_radar_target.setText("⚠️ Đang chạy chu trình tự động — bấm DỪNG trước.")
+            return
+        self._stop_jog()
+        tz = float(self.spn_radar_z.value())
+        self.radar_target_xy = (tx, ty)
+        self.desired_j6 = float(self.cur_q[5])
         self.ros.publish_target(tx, ty, tz, yaw=self.desired_j6)
+        self.lbl_radar_target.setText(f"🎯 Đích Radar: [{tx:.2f}, {ty:.2f}, {tz:.2f}] m")
+
+    def _on_radar_z_changed(self, tz: float):
+        if self.radar_target_xy is not None and not self.estop_latched and not self.fsm.active:
+            tx, ty = self.radar_target_xy
+            self.ros.publish_target(tx, ty, float(tz), yaw=self.desired_j6)
+            self.lbl_radar_target.setText(f"🎯 Đích Radar: [{tx:.2f}, {ty:.2f}, {float(tz):.2f}] m")
 
     def _update_fsm_ui(self, stage: str, msg: str):
         idx = FSM_STAGES.index(stage) if stage in FSM_STAGES else 0
@@ -1615,10 +1821,19 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
         if self.estop_latched:
             QtWidgets.QMessageBox.warning(self, "Đang khóa E-STOP", "Hãy bấm 🔓 Reset STOP trước.")
             return
+        if self.wp_select_mode == "manual" and self.selected_wp_id is None:
+            QtWidgets.QMessageBox.warning(
+                self, "Chưa chọn phôi",
+                "Đang ở chế độ 👆 Chọn thủ công: hãy bấm chọn phôi muốn gắp trong danh sách hoặc chuyển sang 🤖 Tự động ưu tiên.",
+            )
+            return
         mode = "auto" if self.rb_auto.isChecked() else "manual"
-        ok, err = self.fsm.start(mode, self.vision_items, self.vision_obstacles, self.selected_wp_id, self.vision_human_warn)
+        sel_id = self.selected_wp_id if self.wp_select_mode == "manual" else None
+        ok, err = self.fsm.start(mode, self.vision_items, self.vision_obstacles, sel_id, self.vision_human_warn)
         if not ok:
             QtWidgets.QMessageBox.warning(self, "Không thể chạy", err)
+        else:
+            self.radar_target_xy = None
 
     def _on_stop_clicked(self):
         self.fsm.abort("Người dùng bấm ■ DỪNG.")
@@ -1627,7 +1842,8 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
     def _tick_main(self):
         self.ros.spin_once()
         if self.fsm.active and not self.estop_latched:
-            self.fsm.step(self.tcp_pos, self.cur_q, self.vision_items, self.vision_obstacles, self.selected_wp_id, self.vision_human_warn)
+            sel_id = self.selected_wp_id if self.wp_select_mode == "manual" else None
+            self.fsm.step(self.tcp_pos, self.cur_q, self.vision_items, self.vision_obstacles, sel_id, self.vision_human_warn)
             if (self.fsm.run_mode == "auto" and self.selected_wp_id is not None
                     and self.fsm.state != "SCAN" and self.fsm.latched_target is not None
                     and int(self.fsm.latched_target[6]) == int(self.selected_wp_id)):
@@ -1635,6 +1851,8 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
         tgt_xy = None
         if self.fsm.active and self.fsm.latched_target:
             tgt_xy = (self.fsm.latched_target[0], self.fsm.latched_target[1])
+        elif self.radar_target_xy is not None:
+            tgt_xy = self.radar_target_xy
         self.radar.update_state(self.cur_q, tgt_xy, self.vision_items, self.vision_obstacles, self.fsm.slot_counts)
 
     # ---- PROCESS MANAGEMENT ----
@@ -1682,7 +1900,11 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
                 os.killpg(os.getpgid(dp.pid), 9)
             except Exception:
                 pass
-        subprocess.run("pkill -9 -f '[g]z sim|[r]os_gz_bridge|[d]ynamic_obstacle_node|[d]sr_controller2'", shell=True, timeout=2)
+        subprocess.run(
+            "pkill -9 -f '[g]z sim|[r]os_gz_bridge|[r]obot_state_publisher|[s]tatic_transform_publisher|[p]arameter_bridge|[d]ynamic_obstacle_node|[d]sr_controller2'",
+            shell=True,
+            timeout=2,
+        )
 
     def _start_dyn_node(self):
         cmd = self._build_ros_cmd(f"ros2 run dsr_m0609_nmpc dynamic_obstacle_node.py --mode {self.dyn_mode}")
@@ -1739,8 +1961,12 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
 
     def _start_all_processes(self):
         self.start_robot_process()
-        QTimer.singleShot(3000, self.start_nmpc_process)
-        QTimer.singleShot(3800, self.start_vision_process)
+        if self.system_mode == "sim":
+            QTimer.singleShot(5000, self.start_vision_process)
+            QTimer.singleShot(8000, self.start_nmpc_process)
+        else:
+            QTimer.singleShot(3000, self.start_nmpc_process)
+            QTimer.singleShot(3800, self.start_vision_process)
 
     def _stop_all_processes(self):
         self.fsm.abort("Tắt toàn bộ hệ thống.")
@@ -1811,9 +2037,9 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
         kind = str(self.cmb_spawn.currentData())
         qty = int(self.sp_spawn_qty.value())
         spots = [
-            (-0.34, -0.36), (-0.45, -0.36), (-0.56, -0.36),
-            (-0.34, -0.46), (-0.45, -0.46), (-0.56, -0.46),
-            (-0.34, -0.56), (-0.45, -0.56), (-0.56, -0.56),
+            (-0.30, -0.25), (-0.40, -0.25), (-0.50, -0.25),
+            (-0.30, -0.35), (-0.40, -0.35), (-0.50, -0.35),
+            (-0.28, -0.45), (-0.37, -0.45), (-0.45, -0.45),
         ]
         for q_i in range(qty):
             lx, ly = spots[(self._spawn_idx) % len(spots)]
@@ -1822,8 +2048,8 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
 
     def _spawn_all_six_workpieces(self):
         spots = [
-            (-0.33, -0.36), (-0.45, -0.36), (-0.57, -0.36),
-            (-0.33, -0.46), (-0.45, -0.46), (-0.57, -0.46),
+            (-0.30, -0.25), (-0.40, -0.25), (-0.50, -0.25),
+            (-0.30, -0.36), (-0.40, -0.36), (-0.50, -0.36),
         ]
         for k, (lx, ly) in zip(WORKPIECE_ORDER, spots):
             self._spawn_single_gz_workpiece(k, lx, ly)
@@ -1845,8 +2071,8 @@ class M0609ControlStudio(QtWidgets.QMainWindow):
                     pass
             threading.Thread(target=_rm, daemon=True).start()
         reqs = [
-            f"gz service -s /world/{wname}/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean --timeout 1200 --req 'name: \"target_orange_cube\", position: {{x: -0.40, y: -0.50, z: 0.781}}, orientation: {{z: 1.0, w: 0.0}}'",
-            f"gz service -s /world/{wname}/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean --timeout 1200 --req 'name: \"target_green_cyl\", position: {{x: -0.52, y: -0.54, z: 0.781}}, orientation: {{z: 1.0, w: 0.0}}'",
+            f"gz service -s /world/{wname}/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean --timeout 1200 --req 'name: \"target_orange_cube\", position: {{x: -0.36, y: -0.32, z: 0.781}}, orientation: {{z: 1.0, w: 0.0}}'",
+            f"gz service -s /world/{wname}/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean --timeout 1200 --req 'name: \"target_green_cyl\", position: {{x: -0.48, y: -0.34, z: 0.781}}, orientation: {{z: 1.0, w: 0.0}}'",
         ]
         if self.sim_scenario != "dynamic":
             reqs.append(f"gz service -s /world/{wname}/set_pose --reqtype gz.msgs.Pose --reptype gz.msgs.Boolean --timeout 1200 --req 'name: \"obstacle_rail_yellow\", position: {{x: -0.48, y: -0.05, z: 0.803}}, orientation: {{z: 1.0, w: 0.0}}'")
